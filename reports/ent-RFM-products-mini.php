@@ -563,6 +563,8 @@ foreach ( $da as $key => $value ) {
 
 function cmp( $a, $b ) { return $b[ 'rfm' ] < $a[ 'rfm' ]; }
 
+$nda = is_array( $nda ?? null ) ? $nda : [];
+
 usort( $nda, 'cmp' );
 
 if ( $action == "get_csv" ) {

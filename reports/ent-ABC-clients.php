@@ -802,7 +802,7 @@ if (!empty($da)) {
 					<td align="left">Доля в обороте, %</td>
 					<td align="right" class="colorA2"><?= array_sum((array)$da['summa']) > 0 ? num_format($da['summa']['A'] / array_sum((array)$da['summa']) * 100) : 0 ?></td>
 					<td align="right" class="colorB2"><?= array_sum($da['summa']) > 0 ? num_format($da['summa']['B'] / array_sum($da['summa']) * 100) : 0 ?></td>
-					<td align="right" class="colorC2"><?= num_format($da['summa']['C'] / array_sum($da['summa']) * 100) ?></td>
+					<td align="right" class="colorC2"><?= array_sum((array)$da['summa']) > 0 ? num_format($da['summa']['C'] / array_sum((array)$da['summa']) * 100) : 0 ?></td>
 					<td align="right">-</td>
 				</tr>
 				<tr height="30" class="ha txt-small">
@@ -824,7 +824,7 @@ if (!empty($da)) {
 					<td align="right" class="colorA2"><?= $da['count']['A'] > 0 ? num_format($da['kol']['A'] / $da['count']['A']) : 0 ?></td>
 					<td align="right" class="colorB2"><?= $da['count']['B'] > 0 ? num_format($da['kol']['B'] / $da['count']['B']) : 0 ?></td>
 					<td align="right" class="colorC2"><?= $da['count']['C'] > 0 ? num_format($da['kol']['C'] / $da['count']['C']) : 0 ?></td>
-					<td align="right"><?= num_format(array_sum($da['kol']) / array_sum($da['count'])) ?></td>
+					<td align="right"><?= array_sum((array)$da['count']) > 0 ? num_format(array_sum((array)$da['kol']) / array_sum((array)$da['count'])) : 0 ?></td>
 				</tr>
 				<tr height="30" class="ha txt-small">
 					<td align="left">Выручка, <?= $valuta ?></td>
@@ -845,14 +845,14 @@ if (!empty($da)) {
 					<td align="right" class="colorA2"><?= $da['max']['A'] ?></td>
 					<td align="right" class="colorB2"><?= $da['max']['B'] ?></td>
 					<td align="right" class="colorC2"><?= $da['max']['C'] ?></td>
-					<td align="right"><?= max($da['max']) ?></td>
+					<td align="right"><?= !empty($da['max']) ? max($da['max']) : 0 ?></td>
 				</tr>
 				<tr height="30" class="ha txt-small">
 					<td align="left">Максимальная сумма сделки, <?= $valuta ?></td>
 					<td align="right" class="colorA2"><?= num_format($da['maxS']['A']) ?></td>
 					<td align="right" class="colorB2"><?= num_format($da['maxS']['B']) ?></td>
 					<td align="right" class="colorC2"><?= num_format($da['maxS']['C']) ?></td>
-					<td align="right"><?= num_format(max($da['maxS'])) ?></td>
+					<td align="right"><?= !empty($da['maxS']) ? num_format(max($da['maxS'])) : 0 ?></td>
 				</tr>
 			</table>
 			<br>

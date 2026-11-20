@@ -129,6 +129,7 @@ $result = $db -> query("
 	ORDER BY datum_close
 ");
 //print $db -> lastQuery();
+$rez = [];
 while ($data = $db -> fetch($result)) {
 
 	$rez[] = [

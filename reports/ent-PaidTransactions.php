@@ -20,7 +20,7 @@ $action = $_REQUEST['action'];
 $da1    = $_REQUEST['da1'];
 $da2    = $_REQUEST['da2'];
 $users  = $_REQUEST['user_list'];
-$field  = $_REQUEST['field'];
+$field  = (array)$_REQUEST['field'];
 $query  = $_REQUEST['field_query'];
 $sort   = '';
 
@@ -257,6 +257,7 @@ if ( $action == "exportTransactions" ) {
 		<tbody>
 		<?php
 		$j = 1;
+		$list = is_array( $list ?? null ) ? $list : [];
 		for ( $i = 0; $i < count( $list ); $i++ ) {
 
 			$url   = '';

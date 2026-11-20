@@ -18,63 +18,7 @@ flush();
 $rURL = "https://salesman.pro/docs/reports/";
 
 //файл кэша
-$cash = "cash/reports.json";
-
-$size = filesize( $cash );
-//print "size = $size\n";
-
-if ( !file_exists( $cash ) || (int)$size == 0 ) {
-
-	//print "file not exist\n";
-
-	a1:
-
-	//print sendRequestStream($rURL."reportDB.json");
-	//print file_get_contents( $rURL."reportDB.json" );
-
-	$reportList = str_replace( [
-		"  ",
-		"\t",
-		"\n",
-		"\r"
-	], "", sendRequestStream($rURL."reportDB.json") );
-	$reportBase = json_decode( $reportList, true );
-
-	//запишем в файл
-	file_put_contents( $cash, $reportList );
-
-	//print $rURL."reportDB.json\n";
-	//print $reportList;
-
-}
-else {
-
-	$time = filemtime( $cash );
-	$diff = datetimetoday( unix_to_datetime($time) );
-
-	//print "time = $time\n";
-	//print "date = ".unix_to_datetime($time)."\n";
-	//print "diff = $diff\n";
-
-	if ( abs( $diff ) > 30 )
-		goto a1;
-
-	$reportList = str_replace( [
-		"  ",
-		"\t",
-		"\n",
-		"\r"
-	], "", file_get_contents( $cash ) );
-	$reportBase = json_decode( $reportList, true );
-
-}
-
-//print $rURL."reportDB.json";
-//print_r($reportList);
-
-if($reportList == ''){
-	$reportList = '{}';
-}
+$cash = $rootpath."/cash/reports.json";
 
 if ( $acs_analitics != 'on' ) {
 	print '
@@ -88,6 +32,11 @@ if ( $acs_analitics != 'on' ) {
 	';
 	exit;
 }
+
+require_once $rootpath."/inc/report_db.php";
+
+//$reportList — гарантированно валидный JSON каталога отчетов ('{}', если источник недоступен)
+$reportList = report_base_load( $cash, $rURL."reportDB.json" );
 ?>
 <style>
 

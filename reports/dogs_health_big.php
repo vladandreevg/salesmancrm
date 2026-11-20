@@ -179,6 +179,8 @@ foreach ( $result as $data ) {
 }
 function cmp( $a, $b ) { return $b[ 'day' ] < $a[ 'day' ]; }
 
+$dogs = is_array( $dogs ?? null ) ? $dogs : [];
+
 usort( $dogs, 'cmp' );
 ?>
 

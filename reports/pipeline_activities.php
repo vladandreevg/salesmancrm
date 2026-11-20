@@ -141,8 +141,8 @@ if ( $action == '' ) {
 			<?php
 			foreach ( $list as $iduser => $rows ) {
 
-				$all = array_sum( $xlist[ $iduser ] );
-				$max = max( $xlist[ $iduser ] );
+				$all = !empty( $xlist[ $iduser ] ) ? array_sum( $xlist[ $iduser ] ) : 0;
+				$max = !empty( $xlist[ $iduser ] ) ? max( $xlist[ $iduser ] ) : 0;
 				?>
 				<tr>
 					<td><?= $users[ $iduser ] ?></td>

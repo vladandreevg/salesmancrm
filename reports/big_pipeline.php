@@ -15,6 +15,9 @@ include $rootpath."/inc/language/".$language.".php";
 $action = $_REQUEST['action'];
 $da1    = $_REQUEST['da1'];
 $da2    = $_REQUEST['da2'];
+// без параметров отчёт не должен падать: по умолчанию — текущий месяц
+$da1    = ($da1 != '') ? $da1 : date( 'Y-m-01' );
+$da2    = ($da2 != '') ? $da2 : date( 'Y-m-t' );
 $da     = $_REQUEST['da'];
 $act    = $_REQUEST['act'];
 $per    = $_REQUEST['per'];
@@ -144,10 +147,10 @@ $kol_fact_q  = $data['kol'];
 $marg_fact_q = $data['marga'];
 
 //Процент выполнения
-$proc_plan   = $kol_fact / $kol_plan * 100;
-$proc_marg   = $marg_fact / $marg_plan * 100;
-$proc_plan_q = $kol_fact_q / $kol_plan_q * 100;
-$proc_marg_q = $marg_fact_q / $marg_plan_q * 100;
+$proc_plan   = $kol_plan > 0 ? $kol_fact / $kol_plan * 100 : 0;
+$proc_marg   = $marg_plan > 0 ? $marg_fact / $marg_plan * 100 : 0;
+$proc_plan_q = $kol_plan_q > 0 ? $kol_fact_q / $kol_plan_q * 100 : 0;
+$proc_marg_q = $marg_plan_q > 0 ? $marg_fact_q / $marg_plan_q * 100 : 0;
 
 //квартал следующий
 $q2 = current_quartal( $da1 ) + 1;

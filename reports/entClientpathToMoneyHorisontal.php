@@ -21,6 +21,9 @@ include $rootpath."/inc/language/".$language.".php";
 $action = $_REQUEST[ 'action' ];
 $da1    = $_REQUEST[ 'da1' ];
 $da2    = $_REQUEST[ 'da2' ];
+// без параметров отчёт не должен падать: по умолчанию — текущий месяц
+$da1    = ($da1 != '') ? $da1 : date( 'Y-m-01' );
+$da2    = ($da2 != '') ? $da2 : date( 'Y-m-t' );
 
 $users  = (array)$_REQUEST[ 'user_list' ];
 $cPath  = (array)$_REQUEST[ 'clientPath' ];

@@ -176,7 +176,7 @@ foreach ( $tips as $key => $val ) {
 
 }
 
-$datas = implode( ",", $datas );
+$datas = implode( ",", (array)$datas );
 
 //print_r($datas);
 

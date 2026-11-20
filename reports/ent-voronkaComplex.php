@@ -443,49 +443,49 @@ $vor[9] = ceil( array_sum( (array)$counts['newEntry'] ) );
 $max = max( $vor );
 
 if ( $vor[0] > 0 ) {
-	$vor['ActWoDeals'] = abs( ceil( array_sum( $counts['ActWoDeals'] ) * 100 ) / $max );
+	$vor['ActWoDeals'] = abs( ceil( array_sum( (array)$counts['ActWoDeals'] ) * 100 ) / $max );
 }
 else {
 	$vor['ActWoDeals'] = 0;
 }
 if ( $vor[1] > 0 ) {
-	$vor['ActWiDeals'] = abs( ceil( array_sum( $counts['ActWiDeals'] ) * 100 ) / $max );
+	$vor['ActWiDeals'] = abs( ceil( array_sum( (array)$counts['ActWiDeals'] ) * 100 ) / $max );
 }
 else {
 	$vor['ActWiDeals'] = 0;
 }
 if ( $vor[2] > 0 ) {
-	$vor['newDogs'] = abs( ceil( array_sum( $counts['newDogs'] ) * 100 ) / $max );
+	$vor['newDogs'] = abs( ceil( array_sum( (array)$counts['newDogs'] ) * 100 ) / $max );
 }
 else {
 	$vor['newDogs'] = 0;
 }
 if ( $vor[3] > 0 ) {
-	$vor['newContracts'] = abs( ceil( array_sum( $counts['newContracts'] ) * 100 ) / $max );
+	$vor['newContracts'] = abs( ceil( array_sum( (array)$counts['newContracts'] ) * 100 ) / $max );
 }
 else {
 	$vor['newContracts'] = 0;
 }
 if ( $vor[4] > 0 ) {
-	$vor['newInvoice'] = abs( ceil( array_sum( $counts['newInvoice'] ) * 100 ) / $max );
+	$vor['newInvoice'] = abs( ceil( array_sum( (array)$counts['newInvoice'] ) * 100 ) / $max );
 }
 else {
 	$vor['newInvoice'] = 0;
 }
 if ( $vor[5] > 0 ) {
-	$vor['InvoiceDo'] = abs( ceil( array_sum( $counts['InvoiceDo'] ) * 100 ) / $max );
+	$vor['InvoiceDo'] = abs( ceil( array_sum( (array)$counts['InvoiceDo'] ) * 100 ) / $max );
 }
 else {
 	$vor['InvoiceDo'] = 0;
 }
 if ( $vor[6] > 0 ) {
-	$vor['closeDogs'] = abs( ceil( array_sum( $counts['closeDogs'] ) * 100 ) / $max );
+	$vor['closeDogs'] = abs( ceil( array_sum( (array)$counts['closeDogs'] ) * 100 ) / $max );
 }
 else {
 	$vor['closeDogs'] = 0;
 }
 if ( $vor[7] > 0 ) {
-	$vor['newLeads'] = abs( ceil( array_sum( $counts['newLeads'] ) * 100 ) / $max );
+	$vor['newLeads'] = abs( ceil( array_sum( (array)$counts['newLeads'] ) * 100 ) / $max );
 }
 else {
 	$vor['newLeads'] = 0;
@@ -497,7 +497,7 @@ else {
 	$vor['inLeads'] = 0;
 }
 if ( $vor[9] > 0 ) {
-	$vor['newEntry'] = abs( ceil( array_sum( $counts['newEntry'] ) * 100 ) / $max );
+	$vor['newEntry'] = abs( ceil( array_sum( (array)$counts['newEntry'] ) * 100 ) / $max );
 }
 else {
 	$vor['newEntry'] = 0;
@@ -634,7 +634,7 @@ else {
 					?>
 					&nbsp;<span class="Bold fs-12" style="color:<?= $color[7] ?>">Обработано заявок (Лидов)</span>
 				</td>
-				<td class="text-center"><b class="fs-12"><?= array_sum( $counts['newLeads'] ) ?></b></td>
+				<td class="text-center"><b class="fs-12"><?= array_sum( (array)$counts['newLeads'] ) ?></b></td>
 				<td class="text-right">-&nbsp;</td>
 				<td class="text-left pr10">
 					<div style="width: <?= $vor['newLeads'] ?>%; height: 5px; background:<?= $color[7] ?>;"></div>
@@ -658,7 +658,7 @@ else {
 										<b class="fs-11"><?= $counts['newLeads'][ $key ] ?></b></td>
 									<td class="w150 text-right fs-11">-&nbsp;</td>
 									<td class="text-left">
-										<div style="width: <?= $counts['newLeads'][ $key ] / array_sum( $counts['newLeads'] ) * 100 - 1 ?>%; height: 5px; background:<?= $color2[7] ?>;"></div>
+										<div style="width: <?= $counts['newLeads'][ $key ] / array_sum( (array)$counts['newLeads'] ) * 100 - 1 ?>%; height: 5px; background:<?= $color2[7] ?>;"></div>
 									</td>
 								</tr>
 								<tr class="hidden subnewLeads<?= $key ?> ha2">
@@ -735,8 +735,8 @@ else {
 					?>
 					&nbsp;<span class="Bold fs-12" style="color:<?= $color[9] ?>">Поступило обращений</span>
 				</td>
-				<td class="text-center"><b class="fs-12"><?= array_sum( $counts['newEntry'] ) ?></b></td>
-				<td class="text-right"><?= num_format( array_sum( $summas['newEntry'] ) ) ?>&nbsp;</td>
+				<td class="text-center"><b class="fs-12"><?= array_sum( (array)$counts['newEntry'] ) ?></b></td>
+				<td class="text-right"><?= num_format( array_sum( (array)$summas['newEntry'] ) ) ?>&nbsp;</td>
 				<td class="text-left pr10">
 					<div style="width: <?= $vor['newEntry'] ?>%; height: 5px; background:<?= $color[9] ?>;"></div>
 				</td>
@@ -761,7 +761,7 @@ else {
 										<span class="fs-10"><?= num_format( $summas['newEntry'][ $key ] ) ?></span>&nbsp;
 									</td>
 									<td class="text-left">
-										<div style="width: <?= $counts['newEntry'][ $key ] / array_sum( $counts['newEntry'] ) * 100 - 1 ?>%; height: 5px; background:<?= $color2[9] ?>;"></div>
+										<div style="width: <?= $counts['newEntry'][ $key ] / array_sum( (array)$counts['newEntry'] ) * 100 - 1 ?>%; height: 5px; background:<?= $color2[9] ?>;"></div>
 									</td>
 								</tr>
 								<tr class="hidden subnewEntry<?= $key ?> ha2">
@@ -830,7 +830,7 @@ else {
 		<tr class="rating ha bordered hand" data-id="ActWoDeals">
 			<td>
 				<?php
-				if ( array_sum( $counts['ActWoDeals'] ) > 0 ) {
+				if ( array_sum( (array)$counts['ActWoDeals'] ) > 0 ) {
 					print '<i class="icon-angle-down angle gray"></i>&nbsp;';
 				}
 				else {
@@ -840,7 +840,7 @@ else {
 				&nbsp;<span class="Bold fs-12" style="color:<?= $color[0] ?>">Активности без сделок</span>
 				<i class="icon-info-circled blue list" title="Вне сделок: исх.1.Звонок, исх.2.Звонок, вх.Звонок, вх.Почта, Встреча, Презентация, Предложение, Отправка КП"></i>
 			</td>
-			<td class="text-center"><b class="fs-12"><?= array_sum( $counts['ActWoDeals'] ) ?></b></td>
+			<td class="text-center"><b class="fs-12"><?= array_sum( (array)$counts['ActWoDeals'] ) ?></b></td>
 			<td class="text-right">-&nbsp;</td>
 			<td class="text-left" class="pr10">
 				<div style="width: <?= $vor['ActWoDeals'] ?>%; height: 5px; background:<?= $color[0] ?>;"></div>
@@ -864,7 +864,7 @@ else {
 									<b class="fs-10"><?= $counts['ActWoDeals'][ $key ] ?></b></td>
 								<td class="w150 text-right fs-10">-&nbsp;</td>
 								<td class="text-left">
-									<div style="width: <?= $counts['ActWoDeals'][ $key ] / array_sum( $counts['ActWoDeals'] ) * 100 - 1 ?>%; height: 5px; background:<?= $color2[0] ?>;"></div>
+									<div style="width: <?= $counts['ActWoDeals'][ $key ] / array_sum( (array)$counts['ActWoDeals'] ) * 100 - 1 ?>%; height: 5px; background:<?= $color2[0] ?>;"></div>
 								</td>
 							</tr>
 							<tr class="hidden subActWoDeals<?= $key ?> ha2">
@@ -917,7 +917,7 @@ else {
 		<tr class="rating ha bordered hand" data-id="ActWiDeals">
 			<td>
 				<?php
-				if ( array_sum( $counts['ActWiDeals'] ) > 0 ) {
+				if ( array_sum( (array)$counts['ActWiDeals'] ) > 0 ) {
 					print '<i class="icon-angle-down angle gray"></i>&nbsp;';
 				}
 				else {
@@ -927,7 +927,7 @@ else {
 				&nbsp;<span class="Bold fs-12" style="color:<?= $color[1] ?>">Активности со сделками</span>
 				<i class="icon-info-circled blue list" title="По сделкам: Задача, Встреча, Презентация, Предложение, Отправка КП"></i>
 			</td>
-			<td class="text-center"><b class="fs-12"><?= array_sum( $counts['ActWiDeals'] ) ?></b></td>
+			<td class="text-center"><b class="fs-12"><?= array_sum( (array)$counts['ActWiDeals'] ) ?></b></td>
 			<td class="text-right">-&nbsp;</td>
 			<td class="text-left pr10">
 				<div style="width: <?= $vor['ActWiDeals'] ?>%; height: 5px; background:<?= $color2[1] ?>;"></div>
@@ -952,7 +952,7 @@ else {
 									<b class="fs-10"><?= $counts['ActWiDeals'][ $key ] ?></b></td>
 								<td class="w150 text-center">-&nbsp;</td>
 								<td class="text-left">
-									<div style="width: <?= $counts['ActWiDeals'][ $key ] / array_sum( $counts['ActWiDeals'] ) * 100 - 1 ?>%; height: 5px; background:<?= $color[1] ?>;"></div>
+									<div style="width: <?= $counts['ActWiDeals'][ $key ] / array_sum( (array)$counts['ActWiDeals'] ) * 100 - 1 ?>%; height: 5px; background:<?= $color[1] ?>;"></div>
 								</td>
 							</tr>
 							<tr class="hidden subActWiDeals<?= $key ?> ha2">
@@ -1015,14 +1015,14 @@ else {
 		<tr class="rating ha bordered hand" data-id="newDogs">
 			<td>
 				<?php
-				if ( array_sum( $counts['newDogs'] ) > 0 )
+				if ( array_sum( (array)$counts['newDogs'] ) > 0 )
 					print '<i class="icon-angle-down angle gray"></i>&nbsp;';
 				else print '<i class="icon-angle-down white"></i>&nbsp;';
 				?>
 				&nbsp;<span class="Bold fs-12" style="color:<?= $color[2] ?>">Создано новых сделок</span>
 			</td>
-			<td class="text-center"><b class="fs-12"><?= array_sum( $counts['newDogs'] ) ?></b></td>
-			<td class="text-right"><?= num_format( array_sum( $summas['newDogs'] ) ) ?>&nbsp;</td>
+			<td class="text-center"><b class="fs-12"><?= array_sum( (array)$counts['newDogs'] ) ?></b></td>
+			<td class="text-right"><?= num_format( array_sum( (array)$summas['newDogs'] ) ) ?>&nbsp;</td>
 			<td class="text-left pr10">
 				<div style="width: <?= $vor['newDogs'] ?>%; height: 5px; background:<?= $color[2] ?>;"></div>
 			</td>
@@ -1047,7 +1047,7 @@ else {
 									<span class="fs-10"><?= num_format( $summas['newDogs'][ $key ] ) ?></span>&nbsp;
 								</td>
 								<td class="text-left">
-									<div style="width: <?= $counts['ActWiDeals'][ $key ] / array_sum( $counts['newDogs'] ) * 100 - 1 ?>%; height: 5px; background:<?= $color2[2] ?>;"></div>
+									<div style="width: <?= $counts['ActWiDeals'][ $key ] / array_sum( (array)$counts['newDogs'] ) * 100 - 1 ?>%; height: 5px; background:<?= $color2[2] ?>;"></div>
 								</td>
 							</tr>
 							<tr class="hidden subnewDogs<?= $key ?> ha2">
@@ -1106,7 +1106,7 @@ else {
 		<tr class="rating ha bordered hand" data-id="newContracts">
 			<td height="22">
 				<?php
-				if ( array_sum( $counts['newContracts'] ) > 0 ) {
+				if ( array_sum( (array)$counts['newContracts'] ) > 0 ) {
 					print '<i class="icon-angle-down angle gray"></i>&nbsp;';
 				}
 				else {
@@ -1114,7 +1114,7 @@ else {
 				}
 				?>
 				&nbsp;<span class="Bold fs-12" style="color:<?= $color[3] ?>">Создано новых договоров</span></td>
-			<td class="text-center"><b class="fs-12"><?= array_sum( $counts['newContracts'] ) ?></b></td>
+			<td class="text-center"><b class="fs-12"><?= array_sum( (array)$counts['newContracts'] ) ?></b></td>
 			<td class="text-right"><?= num_format( array_sum( (array)$summas['newContracts'] ) ) ?>&nbsp;</td>
 			<td class="pr10">
 				<div style="width: <?= $vor['newContracts'] ?>%; height: 5px; background:<?= $color[3] ?>;"></div>
@@ -1140,7 +1140,7 @@ else {
 									<span class="fs-10"><?= num_format( $summas['newContracts'][ $key ] ) ?></span>&nbsp;
 								</td>
 								<td>
-									<div style="width: <?= $counts['newContracts'][ $key ] / array_sum( $counts['newContracts'] ) * 100 - 1 ?>%; height: 5px; background:<?= $color2[3] ?>;"></div>
+									<div style="width: <?= $counts['newContracts'][ $key ] / array_sum( (array)$counts['newContracts'] ) * 100 - 1 ?>%; height: 5px; background:<?= $color2[3] ?>;"></div>
 								</td>
 							</tr>
 							<tr class="hidden subnewContracts<?= $key ?> ha2">
@@ -1199,7 +1199,7 @@ else {
 		<tr class="rating ha bordered hand" data-id="newInvoice">
 			<td height="22">
 				<?php
-				if ( array_sum( $counts['newInvoice'] ) > 0 ) {
+				if ( array_sum( (array)$counts['newInvoice'] ) > 0 ) {
 					print '<i class="icon-angle-down angle gray"></i>&nbsp;';
 				}
 				else {
@@ -1208,7 +1208,7 @@ else {
 				?>
 				&nbsp;<span class="Bold fs-12" style="color:<?= $color[4] ?>">Выставлено счетов</span>
 			</td>
-			<td class="text-center"><b class="fs-12"><?= array_sum( $counts['newInvoice'] ) ?></b></td>
+			<td class="text-center"><b class="fs-12"><?= array_sum( (array)$counts['newInvoice'] ) ?></b></td>
 			<td class="text-right"><?= num_format( array_sum( (array)$summas['newInvoice'] ) ) ?>&nbsp;</td>
 			<td class="text-left pr10">
 				<div style="width: <?= $vor['newInvoice'] ?>%; height: 5px; background:<?= $color[4] ?>;"></div>
@@ -1235,7 +1235,7 @@ else {
 									<span class="fs-10"><?= num_format( $summas['newInvoice'][ $key ] ) ?></span>&nbsp;
 								</td>
 								<td>
-									<div style="width: <?= $counts['newInvoice'][ $key ] / array_sum( $counts['newInvoice'] ) * 100 - 1 ?>%; height: 5px; background:<?= $color2[4] ?>;"></div>
+									<div style="width: <?= $counts['newInvoice'][ $key ] / array_sum( (array)$counts['newInvoice'] ) * 100 - 1 ?>%; height: 5px; background:<?= $color2[4] ?>;"></div>
 								</td>
 							</tr>
 							<tr class="hidden subnewInvoice<?= $key ?> ha2">
@@ -1334,7 +1334,7 @@ else {
 									<span class="fs-10"><?= num_format( $summas['InvoiceDo'][ $key ] ) ?></span>&nbsp;
 								</td>
 								<td class="text-left">
-									<div style="width: <?= $counts['InvoiceDo'][ $key ] / array_sum( $counts['InvoiceDo'] ) * 100 - 1 ?>%; height: 5px; background:<?= $color2[5] ?>;"></div>
+									<div style="width: <?= $counts['InvoiceDo'][ $key ] / array_sum( (array)$counts['InvoiceDo'] ) * 100 - 1 ?>%; height: 5px; background:<?= $color2[5] ?>;"></div>
 								</td>
 							</tr>
 							<tr class="hidden subInvoiceDo<?= $key ?> ha2">
@@ -1397,7 +1397,7 @@ else {
 		<tr class="rating ha bordered hand" data-id="closeDogs">
 			<td>
 				<?php
-				if ( array_sum( $counts['closeDogs'] ) > 0 ) {
+				if ( array_sum( (array)$counts['closeDogs'] ) > 0 ) {
 					print '<i class="icon-angle-down angle gray"></i>&nbsp;';
 				}
 				else {
@@ -1406,8 +1406,8 @@ else {
 				?>
 				&nbsp;<span class="Bold fs-12" style="color:<?= $color[6] ?>">Закрыто сделок</span>
 			</td>
-			<td class="text-center"><b class="fs-12"><?= array_sum( $counts['closeDogs'] ) ?></b></td>
-			<td class="text-right"><?= num_format( array_sum( $summas['closeDogs'] ) ) ?>&nbsp;</td>
+			<td class="text-center"><b class="fs-12"><?= array_sum( (array)$counts['closeDogs'] ) ?></b></td>
+			<td class="text-right"><?= num_format( array_sum( (array)$summas['closeDogs'] ) ) ?>&nbsp;</td>
 			<td class="text-left" class="pr10">
 				<div style="width: <?= $vor['closeDogs'] ?>%; height: 5px; background:<?= $color[6] ?>;"></div>
 			</td>
@@ -1433,7 +1433,7 @@ else {
 									<span class="fs-10"><?= num_format( $summas['closeDogs'][ $key ] ) ?></span>&nbsp;
 								</td>
 								<td>
-									<div style="width: <?= $counts['closeDogs'][ $key ] / array_sum( $counts['closeDogs'] ) * 100 - 1 ?>%; height: 5px; background:<?= $color2[6] ?>;"></div>
+									<div style="width: <?= $counts['closeDogs'][ $key ] / array_sum( (array)$counts['closeDogs'] ) * 100 - 1 ?>%; height: 5px; background:<?= $color2[6] ?>;"></div>
 								</td>
 							</tr>
 							<tr class="hidden subcloseDogs<?= $key ?> ha2">
