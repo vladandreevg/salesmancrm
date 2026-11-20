@@ -1701,7 +1701,7 @@ class Budget {
 		require_once $rootpath."/inc/dbconnector.php";
 		require_once $rootpath."/inc/func.php";
 
-		global $identity, $sqlname, $db, $userRights, $userSettings;
+		global $identity, $sqlname, $db, $userRights, $userSettings, $iduser1;
 
 		$list = [];
 		$year = (int)$params['year'] ? : (int)date('Y');
@@ -1829,7 +1829,7 @@ class Budget {
 				SUM(cr.summa_credit) as summa
 			FROM {$sqlname}credit `cr`
 			WHERE
-			    COALESCE(`cr.do`, 'off') = 'on' AND
+			    COALESCE(cr.do, 'off') = 'on' AND
 			    YEAR(cr.invoice_date) = '$year' AND
 			    $csort
 			    cr.identity = '$identity'
@@ -1853,7 +1853,7 @@ class Budget {
 				SUM(cr.summa_credit) as summa
 			FROM {$sqlname}credit `cr`
 			WHERE
-			    COALESCE(`cr.do`, 'off') != 'on' AND
+			    COALESCE(cr.do, 'off') != 'on' AND
 			    YEAR(cr.datum_credit) = '$year' AND
 			    $csort
 			    cr.identity = '$identity'

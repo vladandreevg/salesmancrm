@@ -750,7 +750,7 @@ $menu = [
 			],
 			[
 				"ismenu"  => true,
-				"accesse" => $userRights['budjet'] && $userSettings['dostup']['budjet']['chart'] == 'yes' ? "yes" : "",
+				"accesse" => $userRights['budjet'] && $userSettings['dostup']['budjet']['journal'] == 'yes' ? "yes" : "",
 				"title"   => $lang['face']['DohodRashod'],
 				"icon"    => '<i class="icon-chart-bar"></i>',
 				"url"     => 'finance#budjet',

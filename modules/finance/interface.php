@@ -43,7 +43,7 @@ $y2 = $year + 1;
 		<a href="javascript:void(0)" class="" onclick="configpage()" title="Обновить"><i class="icon-arrows-cw"></i></a>
 
 		<?php
-		if($userSettings['dostup']['budjet']['chart'] == 'yes'){
+		if($userSettings['dostup']['budjet']['journal'] == 'yes'){
 		?>
 		<A href="#budjet" class="razdel pl5 pr5 active" data-id="budjet" title="Бюджет факт" data-step="6" data-intro="<h1>Раздел Бюджет</h1>Здесь можно увидеть сводную информацию по финансам. Напоминает БДДР" data-position="right"><i class="icon-chart-bar"></i></A>
 		<?php } ?>
