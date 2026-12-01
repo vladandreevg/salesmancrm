@@ -567,19 +567,34 @@ if ( $action == 'account.on' ) {
 		$mailbox = $imap.'INBOX';
 
 		$conn  = imap_open( $mailbox, $param['ymailUser'], $param['ymailPass'] );
-		$error = imap_last_error();
 
-		//проверим список папок
-		$box = imap_list( $conn, $imap, "*" );
+		//imap_open() при отказе соединения возвращает false: imap_list(false, ...) — TypeError с PHP 8.1
+		if ( $conn === false ) {
 
-		$folders = [];
-		foreach ( $box as $folder ) {
+			$error = imap_last_error();
 
-			$param['ymailFolderList'][] = str_replace( $imap, "", ImapUtf7 ::decode( $folder ) );
+			error_log( 'mailer: imap_open failed (folder list, '.$param['ymailUser'].'): '.$error );
+
+			imap_errors();
 
 		}
+		else {
 
-		imap_close( $conn );
+			$error = imap_last_error();
+
+			//проверим список папок
+			$box = imap_list( $conn, $imap, "*" );
+
+			$folders = [];
+			foreach ( $box as $folder ) {
+
+				$param['ymailFolderList'][] = str_replace( $imap, "", ImapUtf7 ::decode( $folder ) );
+
+			}
+
+			imap_close( $conn );
+
+		}
 
 	}
 
@@ -651,9 +666,15 @@ if ( $action == 'account.check' ) {
 		$mailbox = $imap.'INBOX';
 
 		$conn  = imap_open( $mailbox, $param['ymailUser'], $param['ymailPass'] );
+
 		$error = implode( "\n", (array)imap_errors() );
 
-		if ( !$error ) {
+		//imap_open() при отказе соединения возвращает false: imap_list(false, ...) — TypeError с PHP 8.1
+		if ( $conn === false && $error == '' ) {
+			$error = 'Не удалось подключиться к почтовому серверу';
+		}
+
+		if ( $conn !== false && !$error ) {
 
 			//проверим список папок
 			$box = imap_list( $conn, $imap, "*" );

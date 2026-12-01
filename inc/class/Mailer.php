@@ -4123,11 +4123,25 @@ class Mailer {
 				$mailbox = '{'.$settings['ymailInHost'].':'.$settings['ymailInPort'].'/'.$settings['ymailInProtocol'].$settings['ymailInSecure'].'}'.$box;
 				$conn    = imap_open($mailbox, $settings['ymailUser'], $settings['ymailPass']);
 
-				imap_append($conn, $mailbox, $content, "\\Seen");
+				//imap_open() при отказе соединения возвращает false: imap_append(false, ...) — TypeError с PHP 8.1
+				if ($conn === false) {
 
-				$response['imaperror'] = imap_last_error();
+					$response['imaperror'] = imap_last_error();
 
-				imap_close($conn);
+					error_log('Mailer::submit: imap_open failed (copy to Sent, message id '.$id.'): '.$response['imaperror']);
+
+					imap_errors();
+
+				}
+				else {
+
+					imap_append($conn, $mailbox, $content, "\\Seen");
+
+					$response['imaperror'] = imap_last_error();
+
+					imap_close($conn);
+
+				}
 
 			}
 
@@ -4202,9 +4216,28 @@ class Mailer {
 
 				$mailbox  = '{'.$param['ymailInHost'].':'.$param['ymailInPort'].'/'.$param['ymailInProtocol'].$param['ymailInSecure'].'}INBOX';
 				$conn     = imap_open($mailbox, $param['ymailUser'], $param['ymailPass']);
-				$mail_rez = imap_last_error();
 
-				if ($mail_rez == '') {
+				/**
+				 * imap_open() при ошибке подключения возвращает false, а не соединение.
+				 * Передавать false в imap_*() нельзя: с PHP 8.1 сигнатуры требуют
+				 * IMAP\Connection, и вызов падает с TypeError (fatal), убивая запрос.
+				 * Проверяем сам результат, а не imap_last_error(): последний может
+				 * содержать ошибку от предыдущих вызовов в том же запросе.
+				 */
+				if ($conn === false) {
+
+					$mail_rez = imap_last_error();
+					$mail_rez = ( $mail_rez != '' ) ? $mail_rez : 'Не удалось подключиться к почтовому серверу';
+
+					error_log('Mailer::mailAction: imap_open failed (message id '.$id.'): '.$mail_rez);
+
+					//сбрасываем накопленные ошибки IMAP, чтобы не «протекли» в следующие вызовы
+					imap_errors();
+
+				}
+				else {
+
+					$mail_rez = '';
 
 					//FT_UID - опция, чтобы моно было применить uid вместо msgno
 					if (( $action == 'delete' ) && imap_delete($conn, $uid, FT_UID)) {
@@ -4242,9 +4275,10 @@ class Mailer {
 
 					}
 
+					imap_close($conn);
+
 				}
 
-				imap_close($conn);
 				setcookie("ymail", "");
 
 			}
@@ -4898,6 +4932,19 @@ class Mailer {
 			$mailbox = '{'.$param['ymailInHost'].':'.$param['ymailInPort'].'/'.$param['ymailInProtocol'].$param['ymailInSecure'].'}'.$box;
 			$conn    = imap_open($mailbox, $param['ymailUser'], $param['ymailPass']);
 
+			//imap_open() при отказе соединения возвращает false: imap_msgno(false, ...) — TypeError с PHP 8.1
+			if ($conn === false) {
+
+				$imapError = imap_last_error();
+
+				error_log('Mailer::getAttachmentFromEmail: imap_open failed (uid '.$uid.', mid '.$mid.'): '.$imapError);
+
+				imap_errors();
+
+				return $attach;
+
+			}
+
 			$error = imap_last_error();
 
 			$msgno = imap_msgno($conn, $uid);
@@ -5321,6 +5368,19 @@ class Mailer {
 
 			$mailbox = '{'.$param['ymailInHost'].':'.$param['ymailInPort'].'/'.$param['ymailInProtocol'].$param['ymailInSecure'].'}INBOX';
 			$conn    = imap_open($mailbox, $param['ymailUser'], $param['ymailPass']);
+
+			//imap_open() при отказе соединения возвращает false: imap_msgno(false, ...) — TypeError с PHP 8.1
+			if ($conn === false) {
+
+				$imapError = imap_last_error();
+
+				error_log('Mailer::zipAttachmentFromEmail: imap_open failed (uid '.$uid.'): '.$imapError);
+
+				imap_errors();
+
+				return $attach;
+
+			}
 
 			$error = imap_last_error();
 

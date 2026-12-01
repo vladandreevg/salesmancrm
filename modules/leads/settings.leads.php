@@ -85,14 +85,25 @@ if ($_REQUEST['act'] == 'check') {
 
 	$mailbox = '{'.$smtp_host.':'.$smtp_port.'/'.$smtp_protocol.$smtp_secure.'}INBOX';
 	$conn    = imap_open($mailbox, $smtp_user, $smtp_pass);
-	$error   = imap_last_error();
 
-	if ($error) {
+	//imap_open() при отказе соединения возвращает false: imap_close(false) — TypeError с PHP 8.1
+	if ($conn === false) {
+
+		$error = imap_last_error();
+		$error = ( $error != '' ) ? $error : 'Не удалось подключиться к почтовому серверу';
+
+		error_log('leads: imap_open failed (settings check, '.$smtp_user.'): '.$error);
+
+		imap_errors();
+
 		print 'Ошибка соединения: <b class="red">'.$error.'</b>';
+
 	}
 	else {
+
 		imap_close($conn);
 		print '<b class="green">Соединение установлено</b>. Параметры корректны.';
+
 	}
 
 	exit();
