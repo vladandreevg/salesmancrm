@@ -172,8 +172,8 @@ if ( $action == "edit_do" ) {
 }
 if ( $action == "edit_order" ) {
 
-	$table = explode( ';', implode( ';', $_REQUEST['table-1'] ) );
-	$count = count( $_REQUEST['table-1'] );
+	$table = explode( ';', implode( ';', (array)$_REQUEST['table-5'] ) );
+	$count = count( $_REQUEST['table-5'] );
 	$err   = 0;
 
 	//Обновляем данные для текущей записи
@@ -1273,16 +1273,16 @@ if ( $action == "pole" ) {
 
 	<h2>&nbsp;Раздел: "Настройки полей каталога"</h2>
 
-	<TABLE id="table-5">
+	<TABLE id="table-5" class="rowtable top">
 		<thead class="sticked--top">
 		<TR class="th30">
-			<th class="w60 text-left"><b>П.п</b></th>
-			<th class="w250 text-center"><b>Название поля</b></th>
-			<th class="w100 text-center" colspan="2"><b>Действия</b></th>
-			<th class="w100 text-center"><b>Тип</b></th>
-			<th class="w100 text-center"><b>Имя поля</b></th>
-			<th class="w100 text-center">Ширина</th>
-			<th class="text-center"><b>Значения</b></th>
+			<th class="w60 nodrop"><b>П.п</b></th>
+			<th class="w250 nodrop"><b>Название поля</b></th>
+			<th class="w140 nodrop"><b>Действия</b></th>
+			<th class="w100 nodrop"><b>Тип</b></th>
+			<th class="w100 nodrop"><b>Имя поля</b></th>
+			<th class="w100 nodrop">Ширина</th>
+			<th class="nodrop"><b>Значения</b></th>
 		</TR>
 		</thead>
 		<tbody>
@@ -1291,20 +1291,22 @@ if ( $action == "pole" ) {
 		foreach ( $result as $data ) {
 			?>
 			<TR class="ha th40" id="<?= $data['id'] ?>">
-				<TD class="text-center"><?= $data['ord'] ?></TD>
-				<TD>
-					<div class="fs-11 text-left Bold"><?= $data['name'] ?></div>
+				<TD class="w60 text-center"><?= $data['ord'] ?></TD>
+				<TD class="w250">
+					<div class="fs-11 flh-10 text-left Bold"><?= $data['name'] ?></div>
 				</TD>
-				<TD class="text-center">
-					<A href="javascript:void(0)" onclick="doLoad('/modules/modcatalog/settings.modcatalog.php?id=<?= $data['id'] ?>&action=edit')"><i class="icon-pencil blue"></i></A>
+				<TD class="w140 text-center">
+					<A href="javascript:void(0)" onclick="doLoad('/modules/modcatalog/settings.modcatalog.php?id=<?= $data['id'] ?>&action=edit')" class="button bluebtn dotted">
+						<i class="icon-pencil"></i>
+					</A>
+					<A href="javascript:void(0)" onclick="cf=confirm('Вы действительно хотите удалить запись?');if (cf)refresh('contentdiv','/modules/modcatalog/settings.modcatalog.php?id=<?= $data['id'] ?>&action=delete');" class="button redbtn dotted">
+						<i class="icon-cancel"></i>
+					</A>
 				</TD>
-				<TD class="text-center">
-					<A href="javascript:void(0)" onclick="cf=confirm('Вы действительно хотите удалить запись?');if (cf)refresh('contentdiv','/modules/modcatalog/settings.modcatalog.php?id=<?= $data['id'] ?>&action=delete');"><i class="icon-cancel red"></i></A>
-				</TD>
-				<TD class="text-center"><?= $data['tip'] ?></TD>
-				<TD class="text-center"><?= $data['pole'] ?></TD>
-				<TD class="text-center"><?= $data['pwidth'] ?>%</TD>
-				<TD class="text-left"><?= $data['value'] ?></TD>
+				<TD class="w100 text-center"><?= $data['tip'] ?></TD>
+				<TD class="w100 text-center"><?= $data['pole'] ?></TD>
+				<TD class="w100 text-center"><?= $data['pwidth'] ?>%</TD>
+				<TD class="text-left"><div class="name-ellipsis flh-10"><?= $data['value'] ?></div></TD>
 			</TR>
 		<?php } ?>
 		</tbody>
@@ -1316,22 +1318,33 @@ if ( $action == "pole" ) {
 
 	</div>
 	<div class="space-40"></div>
-
+	
+	<script src="/assets/js/jquery.liTextLength.js"></script>
 	<script type="text/javascript">
-		$("#zebra tr:nth-child(even)").addClass("even");
+		
+		$(".name-ellipsis").liTextLength({
+			length: 200,
+			afterLength: '...',
+			fullText: false
+		});
+		
+		$("#zebra tr:nth-child(even)").addClass("even")
+		
 		$("#table-5").tableDnD({
+			onDragClass: "tableDrag",
 			onDrop: function (table, row) {
-				var str = '' + $('#table-1').tableDnDSerialize();
+				var str = '' + $('#table-5').tableDnDSerialize();
 				var url = '/modules/modcatalog/settings.modcatalog.php?action=edit_order&';
 				$.post(url, str, function (data) {
-					$('div[data-id="pole"]').load('/modcatalog/settings.modcatalog.php?action=pole').append('<img src="/assets/images/loading.gif">');
+					$('div[data-id="pole"]').load('/modules/modcatalog/settings.modcatalog.php?action=pole').append('<img src="/assets/images/loading.gif">');
 					$('#message').fadeTo(1, 1).css('display', 'block').html(data);
 					setTimeout(function () {
 						$('#message').fadeTo(1000, 0);
 					}, 20000);
 				});
 			}
-		});
+		})
+		
 	</script>
 	<?php
 	exit();
