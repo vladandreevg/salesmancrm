@@ -821,7 +821,8 @@ class Leads {
 		$lead['phone']       = yimplode( ",", (array)$params['phone'] );
 		$lead['site']        = untag( $params['site'] );
 		$lead['city']        = untag( $params['city'] );
-		$lead['clientpath']  = is_numeric( $params['clientpath'] ) ? $params['clientpath'] : self ::getPath( $params['clientpath'] );
+		$clientpath          = $params['clientpath'] ?? '';
+		$lead['clientpath']  = is_numeric( $clientpath ) ? (int)$clientpath : self ::getPath( $clientpath );
 		$lead['partner']     = $params['partner'];
 		$lead['description'] = untag( $params['description'] );
 		$lead['iduser']      = isset( $params['iduser'] ) ? (int)$params['iduser'] : 0;
@@ -1902,12 +1903,12 @@ class Leads {
 	/**
 	 * Получает id источника по Имени или Метке
 	 *
-	 * @param string      $path
-	 * @param string|null $source
+	 * @param string|null $path   - имя источника; NULL и '' равнозначны «не указан»
+	 * @param string|null $source - метка utm_source
 	 *
 	 * @return mixed
 	 */
-	public static function getPath(string $path = '', ?string $source = NULL): mixed {
+	public static function getPath(?string $path = '', ?string $source = NULL): mixed {
 
 		$rootpath = dirname( __DIR__, 2 );
 
@@ -1919,11 +1920,22 @@ class Leads {
 		$sqlname  = $GLOBALS['sqlname'];
 		$db       = $GLOBALS['db'];
 
-		if ( $source != '' ) {
-			$clientpath = $db -> getOne( "SELECT id FROM {$sqlname}clientpath WHERE utm_source = '$source' AND identity = '$identity'" );
+		// NULL приходит сюда штатно: вызывающие собирают параметры из payload, в котором
+		// ключа может не быть (автосоздание заявки по звонку, импорт CSV, разбор письма).
+		// NULL и '' — одно и то же «источник не указан»; запись в справочнике без имени
+		// не заводим, иначе каждый входящий звонок плодит пустой источник. Отвечаем 0.
+		$path   = trim( (string)$path );
+		$source = trim( (string)$source );
+
+		if ( $path === '' && $source === '' ) {
+			return 0;
+		}
+
+		if ( $source !== '' ) {
+			$clientpath = $db -> getOne( "SELECT id FROM {$sqlname}clientpath WHERE utm_source = ?s AND identity = ?i", $source, $identity );
 		}
 		else {
-			$clientpath = $db -> getOne( "SELECT id FROM {$sqlname}clientpath WHERE name = '$path' AND identity = '$identity'" );
+			$clientpath = $db -> getOne( "SELECT id FROM {$sqlname}clientpath WHERE name = ?s AND identity = ?i", $path, $identity );
 		}
 
 		if ( $clientpath < 1 ) {
