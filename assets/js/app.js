@@ -5601,7 +5601,7 @@ function yNotifyMe(data) {
 	else{
 
 		Swal.fire({
-			icon: 'info',
+			//icon: 'info',
 			imageUrl: '/assets/images/' + img,
 			position: 'bottom-end',
 			background: "var(--blue)",
@@ -5742,7 +5742,7 @@ var $mailer = {
 					}
 
 				}
-				else if( data.error ){
+				else if( data.error.length > 0 ){
 
 					var stringOne = data.error;
 					var search = stringOne.indexOf("login");
@@ -5759,8 +5759,9 @@ var $mailer = {
 					else {
 						
 						Swal.fire({
-							title: "Загрузка почты невозможна!",
-							text: "Ошибка: проблемы авторизации",
+							timer: 5000,
+							title: "Проблема соединения",
+							text: "Ошибка: " + data.error,
 							type: 'error',
 						});
 						

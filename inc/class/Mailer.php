@@ -2813,7 +2813,7 @@ class Mailer {
 
 			if (!$conn) {
 
-				$this -> Error = 'Ошибка подключения';
+				$this -> Error = 'Ошибка подключения. '.imap_last_error();
 
 				return;
 

@@ -128,6 +128,14 @@ foreach ($total as $id => $v){
 //print_r($datalist);
 
 $json = json_encode_cyr($datalist);
+
+// библиотека d3.relationshipgraph бросает исключение на пустом массиве —
+// нормализуем ответ и не инициализируем график, если активностей нет
+if (!is_string($json) || $json === '' || $json === 'null') {
+	$json = '[]';
+}
+
+$hasData = !empty($datalist);
 ?>
 <link rel="stylesheet" type="text/css" href="/assets/js/d3-relationshipgraph/d3.relationshipgraph.min.css">
 <style>
@@ -174,6 +182,13 @@ $json = json_encode_cyr($datalist);
 		width: 100% !important;
 	}
 
+	#activehitmap .viget-empty {
+		padding: 40px 10px;
+		text-align: center;
+		color: #8a8a8a;
+		font-size: 1.05em;
+	}
+
 	.relationshipGraph-block {
 		stroke: #222;
 		stroke-width: 0;
@@ -184,7 +199,8 @@ $json = json_encode_cyr($datalist);
 
 </style>
 
-<div id="graph"></div>
+<div id="graph"<?php echo $hasData ? '' : ' style="display:none"'; ?>></div>
+<div id="graph-empty" class="viget-empty"<?php echo $hasData ? ' style="display:none"' : ''; ?>>Нет данных за период</div>
 
 <div class="pull-aright">
 	<ul class="group">
@@ -211,6 +227,11 @@ $json = json_encode_cyr($datalist);
 
 	});
 
+</script>
+
+<?php if ($hasData): ?>
+<script>
+
 	$(document).ready( function() {
 
 		getChartActivities();
@@ -224,19 +245,42 @@ $json = json_encode_cyr($datalist);
 		$('#activehitmap').css({"max-width": w + "px"});
 
 		var json = <?=$json?>;
-		var graph = d3.select('#graph').relationshipGraph({
-			'maxChildCount': <?=$maxChildCount?>,
-			'showKeys': true,
-			'valueKeyName': 'Значение',
-			'truncate': 18,
-			'thresholds': [0,<?=$steps?>],
-			'colors': ['#EEEEEE','#F5F5F5','#CFD8DC', '#B0BEC5', '#E6EE9C', '#D4E157', '#AED581', '#7CB342', '#FF8A65', '#f44336', '#b71c1c'],
-			'showTooltips': true,
-			'blockSize': 20,
-			sortFunction: sortJson
-		});
 
-		graph.data(json);
+		// страховка: пустой или невалидный JSON роняет d3.relationshipgraph
+		if (!Array.isArray(json) || json.length === 0) {
+
+			$('#graph').hide();
+			$('#graph-empty').show();
+
+			return;
+
+		}
+
+		try {
+
+			var graph = d3.select('#graph').relationshipGraph({
+				'maxChildCount': <?=$maxChildCount?>,
+				'showKeys': true,
+				'valueKeyName': 'Значение',
+				'truncate': 18,
+				'thresholds': [0,<?=$steps?>],
+				'colors': ['#EEEEEE','#F5F5F5','#CFD8DC', '#B0BEC5', '#E6EE9C', '#D4E157', '#AED581', '#7CB342', '#FF8A65', '#f44336', '#b71c1c'],
+				'showTooltips': true,
+				'blockSize': 20,
+				sortFunction: sortJson
+			});
+
+			graph.data(json);
+
+		}
+		catch (e) {
+
+			$('#graph').hide();
+			$('#graph-empty').text('Не удалось построить карту активностей').show();
+
+			if (window.console && console.error) console.error(e);
+
+		}
 
 	}
 
@@ -250,3 +294,4 @@ $json = json_encode_cyr($datalist);
 	}
 
 </script>
+<?php endif; ?>
