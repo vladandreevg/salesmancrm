@@ -2,10 +2,10 @@
 /* ============================ */
 /*         SalesMan CRM         */
 /* ============================ */
-/* (C) 2018 Vladislav Andreev   */
+/* (C) 2026 Vladislav Andreev   */
 /*       Salesman Project       */
 /*        www.isaler.ru         */
-/*        ver. 2018.x           */
+/*        ver. 2026.x           */
 /* ============================ */
 
 namespace Salesman;

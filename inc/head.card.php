@@ -182,7 +182,7 @@ if ($express) {
 		<script type="text/javascript" src="/assets/js/jquery/jquery-migrate-3.0.0.min.js"></script>
 		<script type="text/javascript" src="/assets/js/jquery/jquery-ui.min.js"></script>
 
-		<script type="text/javascript" src="/assets/js/app.js?v=2023.14"></script>
+		<script type="text/javascript" src="/assets/js/app.js?v=2026.4"></script>
 
 		<script type="text/javascript" src="/assets/js/jquery/jquery.nanoscroller.js"></script>
 		<script type="text/javascript" src="/assets/js/jquery/jquery.ptTimeSelect.js"></script>

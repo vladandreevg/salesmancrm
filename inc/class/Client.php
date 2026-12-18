@@ -5,7 +5,7 @@
 /* (C) 2021 Vladislav Andreev   */
 /*       SalesMan Project       */
 /*        www.isaler.ru         */
-/*        ver. 2021.x           */
+/*        ver. 2026.x           */
 /* ============================ */
 
 namespace Salesman;
@@ -2329,7 +2329,7 @@ class Client {
 		}
 
 		//смотрим, производилась ли проверка организации
-		$exist = (int)$db -> getOne("SELECT COUNT(*) FROM {$sqlname}doubles WHERE tip = 'client' AND idmain = '$clid' AND status = 'no'");
+		$exist = (int)$db -> getOne("SELECT COUNT(*) FROM {$sqlname}doubles WHERE tip = 'client' AND idmain = ?i AND status = 'no' AND identity = ?i", (int)$clid, $identity);
 		if ($exist > 0) {
 			return $this;
 		}
@@ -2350,33 +2350,55 @@ class Client {
 		//ищем по номеру телефона
 		if (in_array("phone", $Fields)) {
 
-			foreach ($tel as $phone) {
+			$cleanPhoneSql = static function (string $column): string {
+				return "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE($column, ''), '+', ''), '(', ''), ')', ''), ' ', ''), '-', ''), '.', ''), '/', ''), ';', ',')";
+			};
 
-				$phone = prepareMobPhone($phone);
-				$ids   = [];
+			$phoneSql = $cleanPhoneSql('phone');
+			$faxSql   = $cleanPhoneSql('fax');
 
-				if ($phone != '' && strlen($phone) > 5) {
+			foreach ($tel as $phoneValue) {
 
-					$xphone = mb_substr(prepareMobPhone($phone), 1);
+				$phone  = DoubleMatcher::phone($phoneValue);
+				$digits = DoubleMatcher::phoneDigits($phone);
+				$ids    = [];
 
-					$ids = $db -> getCol("
-						SELECT clid 
-						FROM {$sqlname}clientcat 
-						WHERE 
-							clid != '$clid' AND 
+				if (strlen($digits) > 5) {
+
+					$like = '%'.$digits.'%';
+
+					$candidates = $db -> getCol("
+						SELECT clid
+						FROM {$sqlname}clientcat
+						WHERE
+							clid != ?i AND
 							$multi
-							(
-								replace(replace(replace(replace(replace(phone, '+', ''), '(', ''), ')', ''), ' ', ''), '-', '') LIKE '%$xphone%' OR
-								replace(replace(replace(replace(replace(fax, '+', ''), '(', ''), ')', ''), ' ', ''), '-', '') LIKE '%$xphone%'
-							) AND 
-							identity = '$identity'
-					");
+							($phoneSql LIKE ?s OR $faxSql LIKE ?s) AND
+							identity = ?i
+					", (int)$clid, $like, $like, $identity);
+
+					foreach ($candidates as $id) {
+
+						$id = (int)$id;
+						$nums = array_merge(
+							yexplode(",", str_replace(";", ",", getClientData($id, 'phone'))),
+							yexplode(",", str_replace(";", ",", getClientData($id, 'fax')))
+						);
+
+						foreach ($nums as $num) {
+							if (DoubleMatcher::phone($num) === $phone) {
+								$ids[] = $id;
+								break;
+							}
+						}
+
+					}
 
 				}
 
 				foreach ($ids as $id) {
-					$isdouble['phone'][$id] = $phone;
-					$isdouble['clid'][]     = $id;
+					$isdouble['phone'][(int)$id] = $phone;
+					$isdouble['clid'][]          = (int)$id;
 				}
 
 			}
@@ -2389,28 +2411,19 @@ class Client {
 			foreach ($email as $mail) {
 
 				$ids = [];
+				$mail = DoubleMatcher::email($mail);
 
 				if ($mail != '' && strlen($mail) > 5) {
 
 					$ids = $db -> getCol("
-						SELECT clid 
-						FROM {$sqlname}clientcat 
-						WHERE 
-							clid != '$clid' AND 
+						SELECT clid
+						FROM {$sqlname}clientcat
+						WHERE
+							clid != ?i AND
 							$multi
-							FIND_IN_SET('$mail', REPLACE(
-								replace(
-									replace(
-										replace(
-											replace(
-												replace(mail_url, '+', ''), '(', ''), ')', ''
-											), ' ', ''
-										), '-', ''
-									), ';',','
-								)
-							) > 0 AND 
-							identity = '$identity'
-					");
+							FIND_IN_SET(?s, LOWER(REPLACE(REPLACE(COALESCE(mail_url, ''), ';', ','), ' ', ''))) > 0 AND
+							identity = ?i
+					", (int)$clid, $mail, $identity);
 
 				}
 
@@ -2423,28 +2436,43 @@ class Client {
 
 		}
 
-		//ищем по реквизитам ИНН + КПП
-		if ($recv['castInn'] != '' && $recv['castKpp'] != '' && in_array("recv", $Fields)) {
+		//ищем по реквизитам ИНН (и КПП, если он заполнен)
+		if (in_array("recv", $Fields)) {
 
-			$ids = $db -> getCol("
-				SELECT clid 
-				FROM {$sqlname}clientcat 
-				WHERE 
-					clid != '$clid' AND 
-					$multi
-					FIND_IN_SET('$recv[castInn]', REPLACE(recv, ';',',')) > 0 AND 
-					FIND_IN_SET('$recv[castKpp]', REPLACE(recv, ';',',')) > 0 AND 
-					identity = '$identity'
-			");
+			$inn = trim((string)($recv['castInn'] ?? ''));
+			$kpp = trim((string)($recv['castKpp'] ?? ''));
 
-			foreach ($ids as $id) {
+			if ($inn !== '') {
 
-				$isdouble['recv'][(int)$id] = [
-					"inn" => $recv['castInn'],
-					'kpp' => $recv['castKpp']
-				];
+				$where = "FIND_IN_SET(?s, REPLACE(recv, ';', ',')) > 0";
+				$args  = [$inn];
 
-				$isdouble['clid'][] = (int)$id;
+				if ($kpp !== '') {
+					$where .= " AND FIND_IN_SET(?s, REPLACE(recv, ';', ',')) > 0";
+					$args[] = $kpp;
+				}
+
+				$params = array_merge([(int)$clid], $args, [$identity]);
+				$ids = $db -> getCol("
+					SELECT clid
+					FROM {$sqlname}clientcat
+					WHERE
+						clid != ?i AND
+						$multi
+						$where AND
+						identity = ?i
+				", ...$params);
+
+				foreach ($ids as $id) {
+
+					$isdouble['recv'][(int)$id] = [
+						"inn" => $inn,
+						'kpp' => $kpp
+					];
+
+					$isdouble['clid'][] = (int)$id;
+
+				}
 
 			}
 
@@ -2472,6 +2500,7 @@ class Client {
 					"identity" => $identity
 				]);
 				$doubleid = $db -> insertID();
+				$isdouble['id'] = $doubleid;
 
 			}
 
@@ -2675,14 +2704,14 @@ class Client {
 
 				$f1 = yexplode(",", str_replace(";", ",", (string)$listinfo['fax']));
 				foreach ($f1 as $p2) {
-					$p[] = $p2;
+					$f[] = $p2;
 				}
 
 				//$m = array_merge( $m, yexplode( ",", str_replace( ";", ",", $listinfo['mail_url'] ) ) );
 
 				$m1 = yexplode(",", str_replace(";", ",", (string)$listinfo['mail_url']));
 				foreach ($m1 as $p2) {
-					$p[] = $p2;
+					$m[] = $p2;
 				}
 
 				$values = $this -> Tags($listinfo);
@@ -2813,7 +2842,7 @@ class Client {
 			"datumdo" => current_datumtime(),
 			"iduser"  => (int)$iduser1
 		];
-		$db -> query("UPDATE {$sqlname}doubles SET ?u WHERE id = '$id'", $dinfo);
+		$db -> query("UPDATE {$sqlname}doubles SET ?u WHERE id = ?i AND identity = ?i", $dinfo, (int)$id, (int)$identity);
 
 		//добавим лог
 		if ($more['log'] == 'yes' && !empty($info)) {
@@ -2955,9 +2984,10 @@ class Client {
 	 */
 	public function ignoreDouble($id, array $params = []): string {
 
-		$sqlname = $this -> sqlname;
-		$db      = $this -> db;
-		$iduser1 = $this -> iduser1;
+		$sqlname  = $this -> sqlname;
+		$db       = $this -> db;
+		$iduser1  = $this -> iduser1;
+		$identity = $this -> identity;
 
 		$more = $params['more'];
 
@@ -2968,7 +2998,7 @@ class Client {
 			"datumdo" => current_datumtime(),
 			"iduser"  => $iduser1
 		];
-		$db -> query("UPDATE {$sqlname}doubles SET ?u WHERE id = '$id'", $dinfo);
+		$db -> query("UPDATE {$sqlname}doubles SET ?u WHERE id = ?i AND identity = ?i", $dinfo, (int)$id, (int)$identity);
 
 		return 'ok';
 

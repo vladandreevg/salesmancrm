@@ -6551,8 +6551,8 @@ var doubleModule = {
 	//загрузка кнопки в карточку
 	card: function () {
 
-		var apxDouble = '';
-
+		var apxDouble = '<a href="javascript:void(0)" onclick="doubleModule.check(\'' + idCard + '\',\'' + tipCard + '\')" class="gray blue" data-id="isdouble"><i class="icon-search"></i>Найти дубли</a>';
+		
 		if (idCard > 0 && $('#data-append').is('div')) {
 
 			$('a[data-id="isdouble"]').remove();
@@ -6568,17 +6568,16 @@ var doubleModule = {
 					}
 					else {
 
-						apxDouble = '<a href="javascript:void(0)" onclick="doubleModule.check(\'' + idCard + '\',\'' + tipCard + '\')" class="gray blue" data-id="isdouble"><i class="icon-search"></i>Найти дубли</a>';
-
+					
 					}
 
-					setTimeout(function () {
-
-						$('#data-append').append(apxDouble);
-
-					}, 1000);
-
 				}
+				
+				setTimeout(function () {
+					
+					$('#data-append').append(apxDouble);
+					
+				}, 1000);
 
 			});
 

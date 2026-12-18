@@ -147,7 +147,7 @@ if ($resvizit < 1) {
 	<script src="/assets/js/dadata/suggestions.jquery.min.js"></script>
 	<script src="/assets/js/dadata/suggestions.addon.js"></script>
 
-	<script src="/assets/js/app.js?v=2024.1"></script>
+	<script src="/assets/js/app.js?v=2026.4"></script>
 
 	<?php
 	$hooks->do_action('main__js');

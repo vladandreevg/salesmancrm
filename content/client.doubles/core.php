@@ -48,7 +48,24 @@ else {
 
 }
 
-$action = $_REQUEST['action'];
+$action = (string)($_REQUEST['action'] ?? '');
+
+// Роли модуля: Operator только просматривает дубли, Coordinator их обрабатывает.
+// Пустая сессия (iduser1 = 0) не должна получать доступ к AJAX-действиям.
+$doublesCoordinator = in_array((string)$iduser1, array_map('strval', (array)($dblSettings['Coordinator'] ?? [])), true);
+$doublesOperator    = in_array((string)$iduser1, array_map('strval', (array)($dblSettings['Operator'] ?? [])), true);
+$doublesReadActions = ['list', 'view', 'isDouble'];
+$doublesEditActions = ['merge', 'merge.on', 'ignore', 'ignore.on', 'delete', 'checkDouble', 'checkDouble.on', 'card'];
+
+if ((int)$iduser1 <= 0
+	|| (in_array($action, $doublesReadActions, true) && !$doublesCoordinator && !$doublesOperator)
+	|| (in_array($action, $doublesEditActions, true) && !$doublesCoordinator)) {
+
+	http_response_code(403);
+	print 'Доступ запрещен';
+	exit();
+
+}
 
 $status = [
 	"yes" => "Обработан",
@@ -81,7 +98,7 @@ $keys = [
 if ( $action == 'list' ) {
 
 	$page           = $_REQUEST['page'];
-	$filter         = $_REQUEST['filterDouble'];
+	$filter         = in_array($_REQUEST['filterDouble'] ?? '', ['client', 'person'], true) ? $_REQUEST['filterDouble'] : '';
 	$lines_per_page = 100;
 
 	$clients = [];
@@ -230,7 +247,7 @@ if ( $action == 'list' ) {
 //просмотр дублей
 if ( $action == 'view' ) {
 
-	$id = $_REQUEST['id'];
+	$id = (int)$_REQUEST['id'];
 
 	$clients = [];
 
@@ -248,13 +265,13 @@ if ( $action == 'view' ) {
 		{$sqlname}doubles.iduser
 	FROM {$sqlname}doubles
 	WHERE 
-		{$sqlname}doubles.id = '$id' and 
-		{$sqlname}doubles.identity = '$identity' 
+		{$sqlname}doubles.id = ?i and
+		{$sqlname}doubles.identity = ?i
 	";
 
-	$da = $db -> getRow( $q );
+	$da = $db -> getRow( $q, $id, $identity );
 
-	$l = json_decode( $da['list'], true );
+	$l = json_decode( (string)($da['list'] ?? ''), true );
 
 	$doubles = [];
 	foreach ( $l['clid'] as $ida ) {
@@ -526,10 +543,11 @@ if ( $action == 'merge' ) {
 		{$sqlname}doubles.list as list
 	FROM {$sqlname}doubles
 	WHERE 
-		{$sqlname}doubles.id = '$id'
+		{$sqlname}doubles.id = ?i AND
+		{$sqlname}doubles.identity = ?i
 	";
 
-	$da = $db -> getRow( $q );
+	$da = $db -> getRow( $q, $id, $identity );
 
 	//print_r($da);
 
@@ -1017,13 +1035,12 @@ if ( $action == 'merge' ) {
 
 //слияние дублей. действие
 if ( $action == 'merge.on' ) {
-
-	$id                = (int)$_REQUEST['id'];
-	$params['main']    = $_REQUEST['main'];
-	$params['list']    = $_REQUEST['doid'];
-	$params['more']    = $_REQUEST['more'];
-	$params['ignored'] = $_REQUEST['ignored'];
-	$tip               = $_REQUEST['tip'];
+	$id                = (int)($_REQUEST['id'] ?? 0);
+	$params['main']    = (int)($_REQUEST['main'] ?? 0);
+	$params['list']    = array_map('intval', (array)($_REQUEST['doid'] ?? []));
+	$params['more']    = is_array($_REQUEST['more'] ?? null) ? $_REQUEST['more'] : [];
+	$params['ignored'] = $_REQUEST['ignored'] ?? '';
+	$tip               = in_array($_REQUEST['tip'] ?? '', ['client', 'person'], true) ? $_REQUEST['tip'] : '';
 
 	if ( $tip == 'client' ) {
 
@@ -1063,10 +1080,11 @@ if ( $action == 'ignore' ) {
 		{$sqlname}doubles.list as list
 	FROM {$sqlname}doubles
 	WHERE 
-		{$sqlname}doubles.id = '$id'
+		{$sqlname}doubles.id = ?i AND
+		{$sqlname}doubles.identity = ?i
 	";
 
-	$da = $db -> getRow( $q );
+	$da = $db -> getRow( $q, $id, $identity );
 
 	//print_r($da);
 
@@ -1404,7 +1422,7 @@ if ( $action == 'ignore.on' ) {
 
 	$id             = (int)$_REQUEST['id'];
 	$params['list'] = $_REQUEST['clid'];
-	$params['more'] = $_REQUEST['more'];
+	$params['more'] = is_array($_REQUEST['more'] ?? null) ? $_REQUEST['more'] : [];
 
 	$client = new Client();
 	$result = $client -> ignoreDouble( $id, $params );
@@ -1418,12 +1436,12 @@ if ( $action == 'ignore.on' ) {
 // удаление записи о проверке дубля
 if ( $action == 'delete' ){
 
-	$id = $_REQUEST['id'];
+	$id = (int)$_REQUEST['id'];
 
-	$exist = (int)$db -> getOne("SELECT id FROM {$sqlname}doubles WHERE id = '$id'");
+	$exist = (int)$db -> getOne("SELECT id FROM {$sqlname}doubles WHERE id = ?i AND identity = ?i", $id, $identity);
 	if($exist > 0){
 
-		$db -> query("DELETE FROM {$sqlname}doubles WHERE id = '$id'");
+		$db -> query("DELETE FROM {$sqlname}doubles WHERE id = ?i AND identity = ?i", $id, $identity);
 
 		print json_encode_cyr([
 			"error" => 0
@@ -1616,7 +1634,7 @@ if ( $action == 'checkDouble.on' ) {
 
 	$pid  = (int)$_REQUEST['pid'];
 	$clid = (int)$_REQUEST['clid'];
-	$tip  = $_REQUEST['tip'];
+	$tip  = in_array($_REQUEST['tip'] ?? '', ['client', 'person'], true) ? $_REQUEST['tip'] : '';
 
 	$count = 0;
 
@@ -1761,7 +1779,7 @@ if ( $action == 'checkDouble.on' ) {
 if ( $action == 'isDouble' ) {
 
 	$id  = (int)$_REQUEST['id'];
-	$tip = $_REQUEST['tip'];
+	$tip = in_array($_REQUEST['tip'] ?? '', ['client', 'person'], true) ? $_REQUEST['tip'] : '';
 
 	$main = 0;
 	$sec  = 'no';
@@ -1774,12 +1792,12 @@ if ( $action == 'isDouble' ) {
 			id, idmain, ids, tip
 		FROM {$sqlname}doubles
 		WHERE 
-			({$sqlname}doubles.idmain = '$id' or FIND_IN_SET('$id', {$sqlname}doubles.ids) > 0) and 
-			{$sqlname}doubles.tip = '$tip' and 
-			{$sqlname}doubles.status = 'no' and 
-			{$sqlname}doubles.identity = '$identity' 
+			({$sqlname}doubles.idmain = ?i or FIND_IN_SET(?s, {$sqlname}doubles.ids) > 0) and
+			{$sqlname}doubles.tip = ?s and
+			{$sqlname}doubles.status = 'no' and
+			{$sqlname}doubles.identity = ?i
 		";
-		$xmain = $db -> getRow( $q );
+		$xmain = $db -> getRow( $q, $id, (string)$id, $tip, $identity );
 
 		// проверим смежные записи на существование
 		if( !empty($xmain['ids']) ){
@@ -1793,13 +1811,13 @@ if ( $action == 'isDouble' ) {
 				}
 
 				if($xmain['tip'] == 'client'){
-					$zx = (int)$db -> getOne("SELECT clid FROM {$sqlname}clientcat WHERE clid = '$xid'");
+					$zx = (int)$db -> getOne("SELECT clid FROM {$sqlname}clientcat WHERE clid = ?i AND identity = ?i", (int)$xid, $identity);
 					if($zx > 0){
 						$z[] = $zx;
 					}
 				}
 				else{
-					$zx = (int)$db -> getOne("SELECT pid FROM {$sqlname}personcat WHERE pid = '$xid'");
+					$zx = (int)$db -> getOne("SELECT pid FROM {$sqlname}personcat WHERE pid = ?i AND identity = ?i", (int)$xid, $identity);
 					if($zx > 0){
 						$z[] = $zx;
 					}
@@ -1836,7 +1854,7 @@ if ( $action == 'isDouble' ) {
 }
 
 //вывод блока в карточке Клиента и/или Контакта
-//реализовано в project.core.new.js
+//реализовано в app.js:6421
 if ( $action == 'card' ) {
 
 	$pid  = (int)$_REQUEST['pid'];

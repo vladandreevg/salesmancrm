@@ -1000,7 +1000,7 @@ class Person {
 		}
 
 		//смотрим, производилась ли проверка организации
-		$exist = (int)$db -> getOne("SELECT COUNT(*) FROM {$sqlname}doubles WHERE tip = 'person' and idmain = '$pid' AND status = 'no'") + 0;
+		$exist = (int)$db -> getOne("SELECT COUNT(*) FROM {$sqlname}doubles WHERE tip = 'person' AND idmain = ?i AND status = 'no' AND identity = ?i", (int)$pid, $identity);
 		if ($exist > 0) {
 			goto extp;
 		}
@@ -1030,15 +1030,15 @@ class Person {
 
 			if ($title != '' && count((array)$ta) > 1) {
 				$ids = $db -> getCol("
-				SELECT pid 
-				FROM {$sqlname}personcat 
-				WHERE 
-					pid != '$pid' AND 
+				SELECT pid
+				FROM {$sqlname}personcat
+				WHERE
+					pid != ?i AND
 					$multi
-					person = '$title' AND 
-					identity = '$identity'
+					person = ?s AND
+					identity = ?i
 				ORDER BY pid
-			");
+			", (int)$pid, $title, $identity);
 			}
 
 			foreach ($ids as $id) {
@@ -1050,34 +1050,64 @@ class Person {
 
 		//ищем по номеру телефона
 		if (in_array("tel", (array)$Fields)) {
-			foreach ($tel as $phone) {
 
-				$phone = prepareMobPhone($phone);
-				$ids   = [];
+			$cleanPhoneSql = static function (string $column): string {
+				return "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE($column, ''), '+', ''), '(', ''), ')', ''), ' ', ''), '-', ''), '.', ''), '/', ''), ';', ',')";
+			};
 
-				if ($phone != '' && strlen($phone) > 5) {
-					$ids = $db -> getCol("
-				SELECT pid 
-				FROM {$sqlname}personcat 
-				WHERE 
-					pid != '$pid' AND 
-					$multi
-					(
-						FIND_IN_SET('$phone', REPLACE(replace(replace(replace(replace(replace(tel, '+', ''), '(', ''), ')', ''), ' ', ''), '-', ''), ';',',')) > 0 or
-						FIND_IN_SET('$phone', REPLACE(replace(replace(replace(replace(replace(fax, '+', ''), '(', ''), ')', ''), ' ', ''), '-', ''), ';',',')) > 0 or
-						FIND_IN_SET('$phone', REPLACE(replace(replace(replace(replace(replace(mob, '+', ''), '(', ''), ')', ''), ' ', ''), '-', ''), ';',',')) > 0
-					) AND 
-					identity = '$identity'
-				ORDER BY pid
-			");
+			$telSql = $cleanPhoneSql('tel');
+			$faxSql = $cleanPhoneSql('fax');
+			$mobSql = $cleanPhoneSql('mob');
+
+			foreach ($tel as $phoneValue) {
+
+				$phone  = DoubleMatcher::phone($phoneValue);
+				$digits = DoubleMatcher::phoneDigits($phone);
+				$ids    = [];
+
+				if (strlen($digits) > 5) {
+
+					$like = '%'.$digits.'%';
+
+					$candidates = $db -> getCol("
+						SELECT pid
+						FROM {$sqlname}personcat
+						WHERE
+							pid != ?i AND
+							$multi
+							($telSql LIKE ?s OR $faxSql LIKE ?s OR $mobSql LIKE ?s) AND
+							identity = ?i
+						ORDER BY pid
+					", (int)$pid, $like, $like, $like, $identity);
+
+					foreach ($candidates as $id) {
+
+						$id  = (int)$id;
+						$p   = get_person_info($id, 'yes');
+						$nums = array_merge(
+							yexplode(",", str_replace(";", ",", (string)$p['tel'])),
+							yexplode(",", str_replace(";", ",", (string)$p['fax'])),
+							yexplode(",", str_replace(";", ",", (string)$p['mob']))
+						);
+
+						foreach ($nums as $num) {
+							if (DoubleMatcher::phone($num) === $phone) {
+								$ids[] = $id;
+								break;
+							}
+						}
+
+					}
+
 				}
 
 				foreach ($ids as $id) {
-					$isdouble['phone'][$id] = $phone;
-					$isdouble['pid'][]      = $id;
+					$isdouble['phone'][(int)$id] = $phone;
+					$isdouble['pid'][]          = (int)$id;
 				}
 
 			}
+
 		}
 
 		//ищем по email
@@ -1085,33 +1115,24 @@ class Person {
 			foreach ($email as $mail) {
 
 				$ids = [];
+				$mail = DoubleMatcher::email($mail);
 
 				if ($mail != '' && strlen($mail) > 5) {
 					$ids = $db -> getCol("
-				SELECT pid 
-				FROM {$sqlname}personcat 
-				WHERE 
-					pid != '$pid' AND 
-					$multi
-					FIND_IN_SET('$mail', REPLACE(
-						replace(
-							replace(
-								replace(
-									replace(
-										replace(mail, '+', ''), '(', ''), ')', ''
-									), ' ', ''
-								), '-', ''
-							), ';',','
-						)
-					) > 0 AND 
-					identity = '$identity'
-				ORDER BY pid
-			");
+						SELECT pid
+						FROM {$sqlname}personcat
+						WHERE
+							pid != ?i AND
+							$multi
+							FIND_IN_SET(?s, LOWER(REPLACE(REPLACE(COALESCE(mail, ''), ';', ','), ' ', ''))) > 0 AND
+							identity = ?i
+						ORDER BY pid
+					", (int)$pid, $mail, $identity);
 				}
 
 				foreach ($ids as $id) {
-					$isdouble['email'][$id] = $mail;
-					$isdouble['pid'][]      = $id;
+					$isdouble['email'][(int)$id] = $mail;
+					$isdouble['pid'][]          = (int)$id;
 				}
 
 			}
@@ -1292,7 +1313,7 @@ class Person {
 			//данные по основной записи
 			$p  = (array)yexplode(",", str_replace(";", ",", getPersonData($pid, 'tel')));
 			$f  = (array)yexplode(",", str_replace(";", ",", getPersonData($pid, 'fax')));
-			$mo = (array)yexplode(",", str_replace(";", ",", getPersonData($pid, 'fax')));
+			$mo = (array)yexplode(",", str_replace(";", ",", getPersonData($pid, 'mob')));
 			$m  = (array)yexplode(",", str_replace(";", ",", getPersonData($pid, 'mail')));
 
 			$users[] = getPersonData($pid, 'iduser');
@@ -1374,7 +1395,7 @@ class Person {
 				$new['mob'] = implode(",", $mo);
 			}
 			if (count($m) > 0) {
-				$new['mail_url'] = implode(",", $m);
+				$new['mail'] = implode(",", $m);
 			}
 
 			//метка, что больше не надо проверять
@@ -1487,7 +1508,7 @@ class Person {
 			"datumdo" => current_datumtime(),
 			"iduser"  => $iduser1
 		];
-		$db -> query("UPDATE {$sqlname}doubles SET ?u WHERE id = '$id'", $dinfo);
+		$db -> query("UPDATE {$sqlname}doubles SET ?u WHERE id = ?i AND identity = ?i", $dinfo, (int)$id, (int)$identity);
 
 		//добавим лог
 		if ($more['log'] == 'yes') {
@@ -1847,9 +1868,10 @@ class Person {
 	 */
 	public function ignoreDouble($id, array $params = []): string {
 
-		$sqlname = $this -> sqlname;
-		$db      = $this -> db;
-		$iduser1 = $this -> iduser1;
+		$sqlname  = $this -> sqlname;
+		$db       = $this -> db;
+		$iduser1  = $this -> iduser1;
+		$identity = $this -> identity;
 
 		$more = $params['more'];
 
@@ -1860,7 +1882,7 @@ class Person {
 			"datumdo" => current_datumtime(),
 			"iduser"  => $iduser1
 		];
-		$db -> query("UPDATE {$sqlname}doubles SET ?u WHERE id = '$id'", $dinfo);
+		$db -> query("UPDATE {$sqlname}doubles SET ?u WHERE id = ?i AND identity = ?i", $dinfo, (int)$id, (int)$identity);
 
 		return 'ok';
 
