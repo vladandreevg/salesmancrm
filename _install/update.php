@@ -2338,6 +2338,54 @@ if (  ($step == 1 || PHP_SAPI == 'cli') && getVersion() == $lastVer ) {
 		CHANGE COLUMN `pole` `pole` VARCHAR(10) NULL COMMENT 'название поля для идентификации' AFTER `ord`
 	");
 
+	// PROFILE_ANKETA_SCHEMA_MIGRATION_BEGIN
+	/**
+	 * Анкеты профиля контрагента: таблица шаблонов и привязка полей к анкете.
+	 *
+	 * ProfileAnketa умеет создать это лениво при первом обращении, но установщик
+	 * должен подготовить схему сразу. Повторный запуск update.php безопасен.
+	 */
+	$profileAnketaField = $db -> getRow( "SHOW COLUMNS FROM `{$sqlname}profile_cat` LIKE 'ida'" );
+	if ( empty( $profileAnketaField['Field'] ) ) {
+		$db -> query( "ALTER TABLE `{$sqlname}profile_cat` ADD COLUMN `ida` INT(11) NOT NULL DEFAULT 0 COMMENT 'profile_anketa_list.id' AFTER `id`" );
+	}
+	$profileAnketaTable = $db -> getOne( "SHOW TABLES LIKE ?s", $sqlname.'profile_anketa_list' );
+	if ( empty( $profileAnketaTable ) ) {
+		$db -> query( "CREATE TABLE IF NOT EXISTS `{$sqlname}profile_anketa_list` (
+			`id` INT(11) NOT NULL AUTO_INCREMENT,
+			`title` VARCHAR(255) NOT NULL DEFAULT '',
+			`content` TEXT NULL,
+			`types` VARCHAR(255) NOT NULL DEFAULT '',
+			`iduser` INT(11) NOT NULL DEFAULT 0,
+			`datum` DATETIME NULL,
+			`datum_edit` DATETIME NULL,
+			`identity` INT(11) NOT NULL DEFAULT 1,
+			PRIMARY KEY (`id`),
+			KEY `identity` (`identity`)
+		) ENGINE=InnoDB DEFAULT CHARSET='utf8'" );
+	}
+	// Поля без анкеты (старые установки или прерванная миграция) получают основную анкету.
+	$profileAnketaLegacy = $db -> getAll( "SELECT DISTINCT identity FROM `{$sqlname}profile_cat` WHERE ida = 0" );
+	foreach ( $profileAnketaLegacy as $profileAnketaLegacyRow ) {
+		$profileAnketaOwner = (int)$profileAnketaLegacyRow['identity'];
+		$profileAnketaIda = (int)$db -> getOne( "SELECT id FROM `{$sqlname}profile_anketa_list` WHERE identity = ?i ORDER BY id LIMIT 1", $profileAnketaOwner );
+		if ( $profileAnketaIda <= 0 ) {
+			$profileAnketaNow = date( 'Y-m-d H:i:s' );
+			$db -> query( "INSERT INTO `{$sqlname}profile_anketa_list` SET ?u", [
+				'title'      => 'Основной профиль',
+				'content'    => '',
+				'types'      => 'client,person,contractor,partner,concurent',
+				'iduser'     => 0,
+				'datum'      => $profileAnketaNow,
+				'datum_edit' => $profileAnketaNow,
+				'identity'   => $profileAnketaOwner
+			] );
+			$profileAnketaIda = (int)$db -> insertId();
+		}
+		$db -> query( "UPDATE `{$sqlname}profile_cat` SET ida = ?i WHERE identity = ?i AND ida = 0", $profileAnketaIda, $profileAnketaOwner );
+	}
+	// PROFILE_ANKETA_SCHEMA_MIGRATION_END
+
 	$db -> query("
 		ALTER TABLE `{$sqlname}relations`
 		CHANGE COLUMN `title` `title` VARCHAR(255) NULL COMMENT 'название' AFTER `id`,

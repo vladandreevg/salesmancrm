@@ -655,14 +655,13 @@ $tabs = $hooks -> apply_filters( "card_tab", $tabs, [
 			<DIV class="pull-left block">
 				<a href="<?= $productInfo['site'] ?>/docs/49" target="blank" title="Документация: Знакомство с Профилем"><i class="icon-help-circled-1"></i>Что такое Профиль?</a>
 			</DIV>
-			<DIV class="batton-edit pull-aright">
+			<DIV class="batton-edit pull-aright hidden">
 				<?php if ( $haveAccesse ) { ?>
 					<a href="javascript:void(0)" onclick="settab('9')"><i class="icon-arrows-cw broun"></i><?= $lang['all']['Refresh'] ?></a>&nbsp;&nbsp;
-					<a href="javascript:void(0)" onclick="doLoad('/content/card/card.profile.php?action=edit&clid=<?= $clid ?>')"><i class="icon-pencil green"></i><?= $lang['all']['Edit'] ?></a>
 				<?php } ?>
 			</DIV>
 			<br>
-			<DIV id="tab9"></DIV>
+			<DIV id="tab9" class="block wp100 mt10"></DIV>
 		</fieldset>
 
 	</DIV>

@@ -1797,9 +1797,26 @@ CREATE TABLE `app_profile` (
 
 
 
+DROP TABLE IF EXISTS `app_profile_anketa_list`;#%%
+CREATE TABLE `app_profile_anketa_list` (
+    `id` INT NOT NULL auto_increment,
+    `title` VARCHAR(255) NOT NULL DEFAULT '',
+    `content` TEXT NULL,
+    `types` VARCHAR(255) NOT NULL DEFAULT '',
+    `iduser` INT NOT NULL DEFAULT '0',
+    `datum` DATETIME NULL,
+    `datum_edit` DATETIME NULL,
+    `identity` INT NOT NULL DEFAULT '1',
+   PRIMARY KEY (`id`),
+   INDEX `identity` (`identity`)
+)  COMMENT='Модуль Профиль. Анкеты'  ENGINE=InnoDB DEFAULT CHARSET='utf8';#%%
+
+INSERT INTO `app_profile_anketa_list` VALUES ('1','Основной профиль','','client,person,contractor,partner,concurent','0',NOW(),NOW(),'1');#%%
+
 DROP TABLE IF EXISTS `app_profile_cat`;#%%
 CREATE TABLE `app_profile_cat` (
     `id` INT NOT NULL auto_increment,
+    `ida` INT(11) NOT NULL DEFAULT 0 COMMENT 'profile_anketa_list.id',
     `name` VARCHAR(255) NULL  DEFAULT  NULL COMMENT 'название поля',
     `tip` VARCHAR(10) NULL  DEFAULT  NULL COMMENT 'тип вывода поля',
     `value` TEXT NULL  COMMENT 'значение поля',
@@ -1810,19 +1827,19 @@ CREATE TABLE `app_profile_cat` (
    PRIMARY KEY (`id`)
 )  COMMENT='Модуль Профиль. Настройки профилей'  ENGINE=MyISAM DEFAULT CHARSET='utf8';#%%
 
-INSERT INTO `app_profile_cat` VALUES ('1','Количество сотрудников в отделе снабжения','select','1-3;3-5;больше 5','15','pole1','50','1');#%%
-INSERT INTO `app_profile_cat` VALUES ('2','Как часто проводят закупки','select','1 раз в мес.; 2 раза в мес.;больше 2-х раз в мес.','3','pole2','50','1');#%%
-INSERT INTO `app_profile_cat` VALUES ('3','Тендерный отдел','radio','Нет;Есть','13','pole3','50','1');#%%
-INSERT INTO `app_profile_cat` VALUES ('4','Проводят тендеры','radio','Электронные площадки;Самостоятельно;Оба варианта;Не проводят','14','pole4','50','1');#%%
-INSERT INTO `app_profile_cat` VALUES ('5','Примечание','text','','17','pole5','50','1');#%%
-INSERT INTO `app_profile_cat` VALUES ('8','Какие продукты можем предложить?','checkbox','Зап.части;Шины;Диски;Элементы кузова;Внедрение телефонии;Внедрение серверов;1С в облаке;Настройка VPN','4','pole8','100','1');#%%
-INSERT INTO `app_profile_cat` VALUES ('9','Объем закупок в месяц','radio','<100т.р.;100-200 т.р.;200-300 т.р.;300-500 т.р.;>500 т.р.','5','pole9','50','1');#%%
-INSERT INTO `app_profile_cat` VALUES ('10','Тип клиента для нас','radio','Не работаем;Ведем переговоры;С нами не будут работать;Работают только с нами','12','pole10','100','1');#%%
-INSERT INTO `app_profile_cat` VALUES ('11','Что покупают постоянно','checkbox','ГСМ;Автохимия;Зап.части;Диски','8','pole11','50','1');#%%
-INSERT INTO `app_profile_cat` VALUES ('12','Годовой оборот','radio','до 1млн.;свыше 1млн. до 20млн.;свыше 20млн. до 100млн.','11','pole12','50','1');#%%
-INSERT INTO `app_profile_cat` VALUES ('19','Специализация','input','','16','pole19','100','1');#%%
-INSERT INTO `app_profile_cat` VALUES ('15','Возможности по продаже','divider','','1','pole15','100','1');#%%
-INSERT INTO `app_profile_cat` VALUES ('16','Интересы клиента','divider','','7','pole16','100','1');#%%
+INSERT INTO `app_profile_cat` VALUES ('1','1','Количество сотрудников в отделе снабжения','select','1-3;3-5;больше 5','15','pole1','50','1');#%%
+INSERT INTO `app_profile_cat` VALUES ('2','1','Как часто проводят закупки','select','1 раз в мес.; 2 раза в мес.;больше 2-х раз в мес.','3','pole2','50','1');#%%
+INSERT INTO `app_profile_cat` VALUES ('3','1','Тендерный отдел','radio','Нет;Есть','13','pole3','50','1');#%%
+INSERT INTO `app_profile_cat` VALUES ('4','1','Проводят тендеры','radio','Электронные площадки;Самостоятельно;Оба варианта;Не проводят','14','pole4','50','1');#%%
+INSERT INTO `app_profile_cat` VALUES ('5','1','Примечание','text','','17','pole5','50','1');#%%
+INSERT INTO `app_profile_cat` VALUES ('8','1','Какие продукты можем предложить?','checkbox','Зап.части;Шины;Диски;Элементы кузова;Внедрение телефонии;Внедрение серверов;1С в облаке;Настройка VPN','4','pole8','100','1');#%%
+INSERT INTO `app_profile_cat` VALUES ('9','1','Объем закупок в месяц','radio','<100т.р.;100-200 т.р.;200-300 т.р.;300-500 т.р.;>500 т.р.','5','pole9','50','1');#%%
+INSERT INTO `app_profile_cat` VALUES ('10','1','Тип клиента для нас','radio','Не работаем;Ведем переговоры;С нами не будут работать;Работают только с нами','12','pole10','100','1');#%%
+INSERT INTO `app_profile_cat` VALUES ('11','1','Что покупают постоянно','checkbox','ГСМ;Автохимия;Зап.части;Диски','8','pole11','50','1');#%%
+INSERT INTO `app_profile_cat` VALUES ('12','1','Годовой оборот','radio','до 1млн.;свыше 1млн. до 20млн.;свыше 20млн. до 100млн.','11','pole12','50','1');#%%
+INSERT INTO `app_profile_cat` VALUES ('19','1','Специализация','input','','16','pole19','100','1');#%%
+INSERT INTO `app_profile_cat` VALUES ('15','1','Возможности по продаже','divider','','1','pole15','100','1');#%%
+INSERT INTO `app_profile_cat` VALUES ('16','1','Интересы клиента','divider','','7','pole16','100','1');#%%
 
 
 DROP TABLE IF EXISTS `app_projects_templates`;#%%

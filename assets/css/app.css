@@ -13153,3 +13153,13 @@ code blockquote{
 .price-tree a.xcategory:hover {
 	color: #1a73e8;
 }
+
+/* Анкеты профиля: пустой .divider имеет display: table и без текста схлопывается. */
+/* Задаём размеры только внутри формы, карточки и предпросмотра анкет профиля. */
+#profileAnketaForm .divider,
+#profileAnketaContainer .divider,
+.profileAnketaPreview .divider {
+	display: table;
+	width: 100%;
+	height: 14px;
+}

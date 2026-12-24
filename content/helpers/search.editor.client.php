@@ -8,6 +8,8 @@
 /*        ver. 2016.25          */
 /* ============================ */
 
+use Salesman\ProfileAnketa;
+
 error_reporting( E_ERROR );
 
 header( "Pragma: no-cache" );
@@ -52,6 +54,35 @@ $ctypes = [
 	"contractor" => "Поставщик",
 	"partner"    => "Партнер"
 ];
+
+$profileAnketa = new ProfileAnketa();
+$profileFields = $profileAnketa -> fieldsForType( (string)$tip );
+$profileFieldMap = [];
+foreach ( $profileFields as $profileField ) {
+	$profileFieldMap[ (int)$profileField['id'] ] = $profileField;
+}
+
+$pe = static fn($value): string => htmlspecialchars( (string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );
+$profileLabel = static fn(array $field): string => 'Анкета «'.$field['anketa_title'].'»: '.$field['name'];
+$renderProfileQuery = static function (?array $profileField, $value, int $i) use ($pe): string {
+
+	$name = 'field_query['.$i.']';
+	$attr = $pe( $name );
+
+	if ( !$profileField || in_array( $profileField['tip'], ['input', 'text'], true ) ) {
+		return '<input type="text" name="'.$attr.'" id="'.$attr.'" value="'.$pe( $value ).'" class="ac_input wp100" autocomplete="on">';
+	}
+
+	$html = '<select name="'.$attr.'" id="'.$attr.'" class="wp100"><option value="">--выбор--</option>';
+
+	foreach ( $profileField['variants'] as $variant ) {
+		$selected = ((string)$variant === (string)$value) ? ' selected' : '';
+		$html .= '<option value="'.$pe( $variant ).'"'.$selected.'>'.$pe( $variant ).'</option>';
+	}
+
+	return $html.'</select>';
+
+};
 
 if ( $action == "add_on" ) {
 
@@ -188,11 +219,11 @@ if ( $action == '' ) {
 
 	}
 
-	$re = $db -> query( "SELECT * FROM {$sqlname}profile_cat WHERE tip != 'divider' and identity = '$identity' ORDER by ord" );
-	while ($da = $db -> fetch( $re )) {
-
-		$name[ 'profile--'.$da['id'] ] = $da['name'];
-
+	foreach ( $profileAnketa -> listAnketas() as $profileAnketaRow ) {
+		foreach ( $profileAnketa -> getFields( (int)$profileAnketaRow['id'] ) as $profileField ) {
+			if ( $profileField['tip'] === 'divider' ) continue;
+			$name[ 'profile--'.$profileField['id'] ] = $profileLabel( array_merge( $profileField, ['anketa_title' => $profileAnketaRow['title']] ) );
+		}
 	}
 	/*
 	 * Массив расшифровки имен полей. Финиш
@@ -407,14 +438,11 @@ if ( $action == 'add' ) {
 									<option value="last_dog" <?php if ( $field[0] == 'last_dog') print "selected" ?>>Дата последней закрытой сделки
 									</option>
 									<?php
-									$res = $db -> query( "SELECT * FROM {$sqlname}profile_cat WHERE tip!='divider' and identity = '$identity' ORDER by ord" );
-									while ($da = $db -> fetch( $res )) {
-										?>
-										<option value="profile--<?= $da['id'] ?>" <?php if ( $da['id'] == $field[1] and $field[0] == 'profile' ) print "selected" ?>>Профиль:<?= $da['name'] ?></option>
-										<?php
-									}
 								}
 								?>
+								<?php foreach ( $profileFields as $profileField ) { ?>
+									<option value="profile--<?= (int)$profileField['id'] ?>" <?php if ( $field[0] == 'profile' && (int)($field[1] ?? 0) === (int)$profileField['id'] ) print "selected" ?>><?= $pe( $profileLabel( $profileField ) ) ?></option>
+								<?php } ?>
 							</select>
 						</td>
 						<td class="w50">
@@ -605,31 +633,8 @@ if ( $action == 'add' ) {
 								break;
 								case 'profile':
 
-									$result = $db -> getOne( "SELECT value FROM {$sqlname}profile_cat WHERE id = '".$field[1]."' and tip!='divider' and identity = '$identity' and identity = '$identity' ORDER by ord" );
-									$value  = explode( ";", (string)$result );
-
-									print '<select name="field_query['.$i.']" id="field_query['.$i.']" style="width:100%">';
-									//Переберем все имеющиеся профили из каталога профилей
-									foreach ( $value as $k => $xvalue ) {
-
-										if ( $xvalue != '' ) {
-
-											$value[ $k ] = trim( str_replace( [
-												"\\n\\r",
-												"\\n",
-												"\\r",
-												","
-											], "", $xvalue ) );
-
-											if ( $xvalue == $field_query )
-												$s = "selected";
-											else $s = '';
-
-											print '<OPTION value="'.$xvalue.'" '.$s.'>'.$xvalue.'</OPTION>';
-
-										}
-									}
-									print '</select>';
+									$profileField = $profileFieldMap[ (int)($field[1] ?? 0) ] ?? $profileAnketa -> getField( (int)($field[1] ?? 0) );
+									print $renderProfileQuery( $profileField, (string)$field_query, (int)$i );
 
 								break;
 								default:
@@ -825,15 +830,12 @@ if ( $action == 'edit' ) {
 										print "selected" ?>>Дата последней закрытой сделки
 									</option>
 									<?php
-									$result = $db -> query( "SELECT * FROM {$sqlname}profile_cat WHERE tip!='divider' and identity = '$identity' ORDER by ord" );
-									while ($data = $db -> fetch( $result )) {
-										?>
-										<option value="profile--<?= $data['id'] ?>" <?php if ( $data['id'] == $field[1] and $field[0] == 'profile' )
-											print "selected" ?>>Профиль:<?= $data['name'] ?></option>
-										<?php
-									}
 								}
 								?>
+								<?php foreach ( $profileFields as $profileField ) { ?>
+									<option value="profile--<?= (int)$profileField['id'] ?>" <?php if ( $field[0] == 'profile' && (int)($field[1] ?? 0) === (int)$profileField['id'] )
+										print "selected" ?>><?= $pe( $profileLabel( $profileField ) ) ?></option>
+								<?php } ?>
 							</select>
 						</td>
 						<td class="w50">
@@ -1027,30 +1029,8 @@ if ( $action == 'edit' ) {
 								break;
 								case 'profile':
 
-									$result = $db -> getOne( "SELECT value FROM {$sqlname}profile_cat WHERE id = '".$field[1]."' and tip!='divider' and identity = '$identity' and identity = '$identity'" );
-									$value  = explode( ";", $result );
-
-									print '<select name="field_query['.$i.']" id="field_query['.$i.']" class="wp100">';
-
-									//Переберем все имеющиеся профили из каталога профилей
-									foreach ( $value as $k => $xvalue ) {
-
-										if ( $xvalue != '' ) {
-
-											$xvalue = trim( str_replace( [
-												"\\n\\r",
-												"\\n",
-												"\\r",
-												","
-											], "", $xvalue ) );
-											if ( $xvalue == $field_query )
-												$s = "selected";
-
-											else $s = '';
-											print '<OPTION value="'.$xvalue.'" '.$s.'>'.$xvalue.'</OPTION>';
-										}
-									}
-									print '</select>';
+									$profileField = $profileFieldMap[ (int)($field[1] ?? 0) ] ?? $profileAnketa -> getField( (int)($field[1] ?? 0) );
+									print $renderProfileQuery( $profileField, (string)$field_query, (int)$i );
 
 								break;
 								default:
@@ -1172,11 +1152,11 @@ if ( $action == 'view' ) {
 
 	}
 
-	$re = $db -> query( "SELECT * FROM {$sqlname}profile_cat WHERE tip != 'divider' and identity = '$identity' ORDER by ord" );
-	while ($da = $db -> fetch( $re )) {
-
-		$name[ 'profile--'.$da['id'] ] = $da['name'];
-
+	foreach ( $profileAnketa -> listAnketas() as $profileAnketaRow ) {
+		foreach ( $profileAnketa -> getFields( (int)$profileAnketaRow['id'] ) as $profileField ) {
+			if ( $profileField['tip'] === 'divider' ) continue;
+			$name[ 'profile--'.$profileField['id'] ] = $profileLabel( array_merge( $profileField, ['anketa_title' => $profileAnketaRow['title']] ) );
+		}
 	}
 	/*
 	 * Массив расшифровки имен полей. Финиш
@@ -1465,36 +1445,8 @@ if ( $action == "get_pole" ) {
 		break;
 		case 'profile':
 
-			$result = $db -> getRow( "SELECT value, tip FROM {$sqlname}profile_cat WHERE id = '".$pole[1]."' and tip!='divider' and identity = '$identity' ORDER by ord" );
-
-			$value = explode( ";", $result["value"] );
-			$tip   = $result["tip"];
-
-			if ( $tip != 'text' and $tip != 'input' ) {
-
-				print '
-				<div class="select">
-				<select name="field_query['.$i.']" id="field_query['.$i.']" class="wp100">';
-
-				//Переберем все имеющиеся профили из каталога профилей
-				foreach ( $value as $val ) {
-
-					$val = trim( str_replace( [
-						"\\n\\r",
-						"\\n",
-						"\\r",
-						","
-					], "", $val ) );
-					if ( $val != '' )
-						print '<OPTION value="'.$val.'">'.$val.'</OPTION>';
-
-				}
-
-				print '</select></div>';
-			}
-			else {
-				print '<INPUT name="field_query['.$i.']" id="field_query['.$i.']" type="text" class="ac_input wp100" autocomplete="on" >';
-			}
+			$profileField = $profileAnketa -> getField( (int)($pole[1] ?? 0) );
+			print $renderProfileQuery( $profileField, '', (int)$i );
 
 		break;
 		default:
@@ -1572,16 +1524,8 @@ if ( in_array( $action, [
 	'edit'
 ] ) ) {
 
-	$opt = $prof = '';
+	$opt = '';
 
-	if ( $tip == 'client' ) {
-
-		$result = $db -> query( "SELECT * FROM {$sqlname}profile_cat WHERE tip!='divider' and identity = '$identity' ORDER by ord" );
-		while ($data = $db -> fetch( $result )) {
-			$prof .= '<option value="profile--'.$data['id'].'">Профиль:'.$data['name'].'</option>';
-		}
-
-	}
 	if ( $tip == 'client' ) {
 
 		$opt .= '<option value="date_create">Дата создания</option><option value="trash">В корзине</option><option value="fav">Ключевой клиент</option><option value="type">Тип контрагента</option><option value="last_dog">Дата последней закрытой сделки</option>';
@@ -1592,8 +1536,6 @@ if ( in_array( $action, [
 			$opt .= '<option value="'.$data['fld_name'].'">'.$data['fld_title'].'</option>';
 
 		}
-
-		$opt .= $prof;
 
 	}
 	if ( $tip == 'person' ) {
@@ -1606,6 +1548,12 @@ if ( in_array( $action, [
 			$opt .= '<option value="'.$data['fld_name'].'">'.$data['fld_title'].'</option>';
 
 		}
+
+	}
+
+	foreach ( $profileFields as $profileField ) {
+
+		$opt .= '<option value="profile--'.(int)$profileField['id'].'">'.$pe( $profileLabel( $profileField ) ).'</option>';
 
 	}
 

@@ -2,14 +2,14 @@
 /* ============================ */
 /*         SalesMan CRM         */
 /* ============================ */
-/* (C) 2016 Vladislav Andreev   */
-/*       SalesMan Project       */
+/* (C) 2016-2026 SalesMan       */
 /*        www.isaler.ru         */
-/*        ver. 2019.x           */
 /* ============================ */
 
-error_reporting( E_ERROR );
-header( "Pragma: no-cache" );
+use Salesman\ProfileAnketa;
+
+error_reporting(E_ERROR);
+header("Pragma: no-cache");
 
 $rootpath = dirname(__DIR__, 2);
 
@@ -18,213 +18,235 @@ include $rootpath."/inc/dbconnector.php";
 include $rootpath."/inc/auth.php";
 include $rootpath."/inc/func.php";
 include $rootpath."/inc/settings.php";
+
 // Доступ только для администратора
 if ($isadmin != 'on' && $tipuser != 'Администратор') {
 	print 'Доступ запрещен';
 	exit();
 }
 
+$thisfile = basename(__FILE__);
+$action   = untag((string)($_REQUEST['action'] ?? ''));
+$id       = (int)($_REQUEST['id'] ?? 0);
+$ida      = (int)($_REQUEST['ida'] ?? 0);
 
-$thisfile = basename( __FILE__ );
+$anketa  = new ProfileAnketa();
+$anketa -> ensureSchema();
 
-$action = $_REQUEST['action'];
-$id     = (int)$_REQUEST['id'];
-$name   = $_REQUEST['name'];
-$pwidth = $_REQUEST['pwidth'];
-$tip    = $_REQUEST['tip'];
-$ord    = $_REQUEST['ord'];
+$types      = ProfileAnketa::types();
+$fieldTypes = ProfileAnketa::fieldTypes();
 
-if ( $tip == 'divider' ) {
-	$pwidth = 100;
-}
+$e = static function ($value): string {
+	return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+};
 
-$ttip = [
-	'input',
-	'text'
-];
-
-/**
- * обработка - очистка от говна
- */
-if ( !in_array( $tip, $ttip ) ) {
-
-	$value = str_replace( "\n", ";", $_REQUEST['value'] );
-
-	$varr = yexplode( ";", $value );
-
-	for ( $g = 0, $gMax = count( $varr ); $g < $gMax; $g++ ) {
-
-		$varr[ $g ] = trim( str_replace( [
-			"\\n\\r",
-			"\\n",
-			"\\r",
-			","
-		], "", $varr[ $g ] ) );
-
-	}
-
-	$value = implode( ";", $varr );
-
-}
-else {
-	$value = $_REQUEST['value'];
-}
-
-/**
- * Удаляем поле
- */
-if ( $action == "delete" ) {
-
-	$db -> query( "delete from {$sqlname}profile_cat where id = '".$id."' and identity = '$identity'" );
-	$action = '';
-
-}
-
-/**
- * Добавляем/Редактируем поле
- */
-if ( $action == "edit_do" ) {
-
-	if ( $id > 0 ) {
-
-		$db -> query( "UPDATE {$sqlname}profile_cat SET ?u WHERE id = '$id' and identity = '$identity'", arrayNullClean( [
-			'name'   => $name,
-			'tip'    => $tip,
-			'value'  => $value,
-			'pwidth' => $pwidth
-		] ) );
-
-	}
-	else {
-
-		$db -> query( "INSERT INTO {$sqlname}profile_cat SET ?u", arrayNullClean( [
-			'name'     => $name,
-			'tip'      => $tip,
-			'value'    => $value,
-			'pwidth'   => $pwidth,
-			'identity' => $identity
-		] ) );
-
-		$id    = $db -> getOne( "SELECT id FROM {$sqlname}profile_cat WHERE name = '$name'" );
-		$pname = 'pole'.$id;
-
-		$db -> query( "UPDATE {$sqlname}profile_cat SET ?u WHERE id = '$id' AND identity = '$identity'", ['pole' => $pname] );
-
-	}
-	
-	print "Готово";
-
+$respond = static function (array $data, int $code = 200): void {
+	http_response_code($code);
+	header('Content-Type: application/json; charset=utf-8');
+	print json_encode($data, JSON_UNESCAPED_UNICODE);
 	exit();
+};
 
-}
+// Высота прокручиваемой области модального окна: считаем от фактической высоты
+// диалога и его элементов вне #formtabs, чтобы шапка и кнопки всегда помещались.
+$profileDialogFitJs = <<<'JS'
+(function () {
 
-/**
- * Изменим порядок сортировки
- */
-if ( $action == "edit_order" ) {
+	var $tabs = $('#dialog #formtabs').first();
+	if (!$tabs.length) return;
 
-	$table = $_REQUEST['table-1'];
-	$count = count( $table );
-	$err   = 0;
+	function fit() {
+		var $dialog = $('#dialog');
+		var available = $('#dialog_container').actual('height') * 0.9;
 
-	//Обновляем данные для текущей записи
-	foreach ( $table as $i => $row ) {
-		$db -> query("UPDATE {$sqlname}profile_cat SET ord = '$i' WHERE id = '$row' and identity = '$identity'");
+		$tabs.css('max-height', 'none');
+		var other = $dialog.actual('outerHeight') - $tabs.actual('outerHeight');
+		$tabs.css('max-height', Math.max(120, Math.floor(available - other)) + 'px');
 	}
 
-	print "Обновлено. Ошибок: ".$err;
+	fit();
 
+	$(window).off('resize.profileAnketaDialog').on('resize.profileAnketaDialog', function () {
+		if (!document.documentElement.contains($tabs[0])) {
+			$(window).off('resize.profileAnketaDialog');
+			return;
+		}
+		fit();
+		$('#dialog').center();
+	});
+
+})();
+JS;
+
+if (!in_array($action, ['', 'list', 'list.item', 'edit', 'fields', 'field.edit'], true)
+	&& ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+	http_response_code(405);
+	print 'Метод не поддерживается';
 	exit();
+}
+
+/**
+ * Сохранить анкету.
+ */
+if ($action == 'save') {
+
+	try {
+
+		$ida = $anketa -> saveAnketa([
+			'id'      => $id,
+			'title'   => (string)($_POST['title'] ?? ''),
+			'content' => (string)($_POST['content'] ?? ''),
+			'types'   => $_POST['types'] ?? [],
+		]);
+
+		$respond(['result' => 'ok', 'id' => $ida]);
+
+	}
+	catch (InvalidArgumentException $ex) {
+		$respond(['result' => 'error', 'message' => $ex -> getMessage()], 422);
+	}
 
 }
 
 /**
- * Форма редактирования поля
+ * Удалить анкету.
  */
-if ( $action == "edit" ) {
+if ($action == 'delete') {
 
-	if ( $id > 0 ) {
+	$ok = $anketa -> deleteAnketa($id);
 
-		$result = $db -> getRow( "SELECT * FROM {$sqlname}profile_cat where id = '".$id."' and identity = '$identity'" );
-		$name   = $result["name"];
-		$tip    = $result["tip"];
-		$value  = $result["value"];
-		$pwidth = $result["pwidth"];
-		$value  = str_replace( ";", "\n", $value );
+	if (!$ok) {
+		$respond(['result' => 'error', 'message' => 'Анкета не найдена'], 404);
+	}
+
+	$respond(['result' => 'ok']);
+
+}
+
+/**
+ * Клонировать анкету со всеми полями (структура без значений карточек).
+ */
+if ($action == 'clone') {
+
+	try {
+
+		$newId = $anketa -> cloneAnketa($id);
+
+		$respond(['result' => 'ok', 'id' => $newId]);
 
 	}
+	catch (InvalidArgumentException $ex) {
+		$respond(['result' => 'error', 'message' => $ex -> getMessage()], 404);
+	}
+	catch (Throwable $ex) {
+		$respond(['result' => 'error', 'message' => 'Не удалось клонировать анкету'], 500);
+	}
+
+}
+
+/**
+ * Сохранить поле анкеты.
+ */
+if ($action == 'field.save') {
+
+	try {
+
+		$fieldId = $anketa -> saveField([
+			'id'     => $id,
+			'ida'    => $ida,
+			'name'   => (string)($_POST['name'] ?? ''),
+			'tip'    => (string)($_POST['tip'] ?? 'input'),
+			'value'  => (string)($_POST['value'] ?? ''),
+			'pwidth' => (int)($_POST['pwidth'] ?? 50),
+		]);
+
+		$respond(['result' => 'ok', 'id' => $fieldId, 'ida' => $ida]);
+
+	}
+	catch (InvalidArgumentException $ex) {
+		$respond(['result' => 'error', 'message' => $ex -> getMessage()], 422);
+	}
+
+}
+
+/**
+ * Удалить поле анкеты.
+ */
+if ($action == 'field.delete') {
+
+	$field = $anketa -> getField($id);
+
+	if (!$field || (int)$field['ida'] !== $ida) {
+		$respond(['result' => 'error', 'message' => 'Поле не найдено'], 404);
+	}
+
+	$anketa -> deleteField($id);
+
+	$respond(['result' => 'ok']);
+
+}
+
+/**
+ * Изменить порядок полей анкеты.
+ */
+if ($action == 'field.order') {
+
+	$order = $_POST['table-'.$ida] ?? [];
+	$anketa -> reorderFields($ida, is_array($order) ? $order : []);
+
+	$respond(['result' => 'ok']);
+
+}
+
+if ($action == 'edit') {
+
+	$item = $id > 0 ? $anketa -> getAnketa($id) : null;
+
+	if ($id > 0 && !$item) {
+		print 'Анкета не найдена';
+		exit();
+	}
+
+	$title   = $item['title'] ?? '';
+	$content = $item['content'] ?? '';
+	$checked = $item['types'] ?? [];
+
 	?>
-	<div class="zagolovok"><b>Изменить / Добавить</b></div>
+	<DIV class="zagolovok"><B><?= $id > 0 ? 'Изменить анкету' : 'Новая анкета профиля' ?></B></DIV>
 
-	<FORM action="/content/admin/<?php echo $thisfile; ?>" method="POST" name="editForm" id="editForm" enctype="multipart/form-data">
-		<input name="action" id="action" type="hidden" value="edit_do">
-		<input name="id" id="id" type="hidden" value="<?= $id ?>">
+	<FORM action="/content/admin/<?= $e($thisfile) ?>" method="post" name="anketaForm" id="anketaForm">
+		<INPUT type="hidden" name="action" id="action" value="save">
+		<INPUT type="hidden" name="id" id="id" value="<?= $id ?>">
 
-		<div id="formtabs" class="box--child" style="overflow-x: hidden; overflow-y: auto !important;">
+		<div id="formtabs" class="box--child" style="overflow-x: hidden; overflow-y: auto">
 
 			<div class="flex-container box--child mt20">
-
 				<div class="flex-string wp15 right-text fs-12 pt7 gray2">Название:</div>
 				<div class="flex-string wp85 pl10">
-					<INPUT name="name" type="text" id="name" class="required wp97" value="<?= $name ?>">
+					<INPUT name="title" type="text" id="title" class="required wp97" maxlength="255" value="<?= $e($title) ?>">
 				</div>
-
 			</div>
 
 			<div class="flex-container box--child mt20">
-
-				<div class="flex-string wp15 right-text fs-12 pt7 gray2">Тип вывода:</div>
+				<div class="flex-string wp15 right-text fs-12 pt7 gray2">Тип записи:</div>
 				<div class="flex-string wp85 pl10">
-					<select id="tip" name="tip" class="required wp97">
-						<option value="input" <?php if ( $tip == 'input' )
-							print 'selected="selected"' ?>>Поле ввода
-						</option>
-						<option value="text" <?php if ( $tip == 'text' )
-							print 'selected="selected"' ?>>Поле текста
-						</option>
-						<option value="select" <?php if ( $tip == 'select' )
-							print 'selected="selected"' ?>>Список выбора
-						</option>
-						<option value="checkbox" <?php if ( $tip == 'checkbox' )
-							print 'selected="selected"' ?>>Чекбоксы
-						</option>
-						<option value="radio" <?php if ( $tip == 'radio' )
-							print 'selected="selected"' ?>>Радиокнопки
-						</option>
-						<option value="divider" <?php if ( $tip == 'divider' )
-							print "selected" ?>>Разделитель
-						</option>
-					</select>
+					<?php foreach ($types as $typeKey => $typeName) { ?>
+						<div class="block">
+							<label>
+								<input type="checkbox" name="types[]" value="<?= $e($typeKey) ?>" <?= in_array($typeKey, $checked, true) ? 'checked' : '' ?>>
+								&nbsp;<?= $e($typeName) ?>
+							</label>
+						</div>
+					<?php } ?>
+					<div class="smalltxt gray mt5">Анкета будет доступна в карточках контрагентов выбранных типов.</div>
 				</div>
-
 			</div>
 
 			<div class="flex-container box--child mt20">
-
-				<div class="flex-string wp15 right-text fs-12 pt7 gray2">Ширина поля:</div>
+				<div class="flex-string wp15 right-text fs-12 pt7 gray2">Описание:</div>
 				<div class="flex-string wp85 pl10">
-					<INPUT name="pwidth" type="number" step="5" id="pwidth" value="<?= $pwidth ?>" class="w90">&nbsp;%
+					<textarea name="content" id="content" rows="5" class="wp97" placeholder="Необязательное пояснение для сотрудника"><?= $e($content) ?></textarea>
 				</div>
-
-			</div>
-
-			<div class="flex-container box--child mt20">
-
-				<div class="flex-string wp15 right-text fs-12 pt7 gray2">Варианты выбора:</div>
-				<div class="flex-string wp85 pl10">
-					<textarea name="value" rows="10" id="value" class="wp97"><?= $value ?></textarea>
-					<br>
-					<div class="smalltxt">
-
-						<ul class="p0">
-							<li>Каждый вариант начните с новой строки с помощью клавиши Enter.</li>
-							<li>Для полей типа "Поле ввода", "Поле текста", "Разделитель блока", "Название блока" поле "Варианты выбора" оставьте пустым.</li>
-							<li>Поле разделитель принудительно имеет ширину 100%</li>
-						</ul>
-
-					</div>
-				</div>
-
 			</div>
 
 		</div>
@@ -232,199 +254,378 @@ if ( $action == "edit" ) {
 		<hr>
 
 		<div class="button--pane text-right">
-
-			<A href="javascript:void(0)" onclick="$('#editForm').trigger('submit')" class="button">Сохранить</A>&nbsp;
+			<A href="javascript:void(0)" id="anketaFormSave" class="button">Сохранить</A>&nbsp;
 			<A href="javascript:void(0)" onclick="DClose()" class="button">Отмена</A>
+		</div>
+	</FORM>
+
+	<script>
+		(function () {
+
+			if ($(window).width() > 990) $('#dialog').css('width', '700px');
+			else $('#dialog').css('width', '90vw');
+
+			<?= $profileDialogFitJs ?>
+
+			$('#dialog').center();
+
+			$('#anketaFormSave').off('click').on('click', function () {
+
+				var form = $('#anketaForm');
+				var title = $.trim(form.find('[name="title"]').val());
+
+				if (!title) {
+					alert('Укажите название анкеты');
+					return;
+				}
+				if (!form.find('[name="types[]"]:checked').length) {
+					alert('Выберите хотя бы один тип записи');
+					return;
+				}
+
+				$.ajax({
+					url: form.attr('action'),
+					method: 'POST',
+					data: form.serialize(),
+					dataType: 'json'
+				}).done(function (data) {
+
+					DClose();
+					$('#contentdiv').load('/content/admin/<?= $e($thisfile) ?>?action=list');
+					$('#message').fadeTo(1, 1).css('display', 'block').html(data.result === 'ok' ? 'Анкета сохранена' : 'Ошибка');
+					setTimeout(function () { $('#message').fadeTo(1000, 0); }, 20000);
+
+				}).fail(function (xhr) {
+
+					var data = xhr.responseJSON || {};
+					alert(data.message || 'Не удалось сохранить анкету');
+
+				});
+
+			});
+
+		})();
+	</script>
+	<?php
+	exit();
+}
+
+if ($action == 'field.edit') {
+
+	$item = null;
+
+	if ($id > 0) {
+		$item = $anketa -> getField($id);
+		if (!$item || (int)$item['ida'] !== $ida) {
+			print 'Поле не найдено';
+			exit();
+		}
+	}
+
+	$owner = $anketa -> getAnketa($ida);
+	if (!$owner) {
+		print 'Анкета не найдена';
+		exit();
+	}
+
+	$name   = $item['name'] ?? '';
+	$tip    = $item['tip'] ?? 'input';
+	$pwidth = (int)($item['pwidth'] ?? 50);
+	$value  = $item['value'] ?? '';
+	if (in_array($tip, ['select', 'checkbox', 'radio'], true)) {
+		$value = str_replace(';', "\n", (string)$value);
+	}
+
+	?>
+	<DIV class="zagolovok"><B><?= $id > 0 ? 'Изменить поле' : 'Новое поле анкеты' ?></B><br><span class="smalltxt"><?= $e($owner['title']) ?></span></DIV>
+
+	<FORM action="/content/admin/<?= $e($thisfile) ?>" method="post" name="fieldForm" id="fieldForm">
+		<INPUT type="hidden" name="action" id="action" value="field.save">
+		<INPUT type="hidden" name="id" id="id" value="<?= $id ?>">
+		<INPUT type="hidden" name="ida" id="ida" value="<?= $ida ?>">
+
+		<div id="formtabs" class="box--child" style="overflow-x: hidden; overflow-y: auto">
+
+			<div class="flex-container box--child mt20">
+				<div class="flex-string wp15 right-text fs-12 pt7 gray2">Название поля:</div>
+				<div class="flex-string wp85 pl10">
+					<INPUT name="name" type="text" id="name" class="required wp97" maxlength="255" value="<?= $e($name) ?>">
+				</div>
+			</div>
+
+			<div class="flex-container box--child mt20">
+				<div class="flex-string wp15 right-text fs-12 pt7 gray2">Тип поля:</div>
+				<div class="flex-string wp85 pl10">
+					<select id="tip" name="tip" class="required wp97">
+						<?php foreach ($fieldTypes as $tipKey => $tipName) { ?>
+							<option value="<?= $e($tipKey) ?>" <?= $tip === $tipKey ? 'selected' : '' ?>><?= $e($tipName) ?></option>
+						<?php } ?>
+					</select>
+				</div>
+			</div>
+
+			<div class="flex-container box--child mt20">
+				<div class="flex-string wp15 right-text fs-12 pt7 gray2">Ширина поля:</div>
+				<div class="flex-string wp85 pl10">
+					<INPUT name="pwidth" type="number" min="10" max="100" step="5" id="pwidth" value="<?= $pwidth ?>" class="w90">&nbsp;%
+					<span class="smalltxt gray">Для разделителя всегда 100%</span>
+				</div>
+			</div>
+
+			<div class="flex-container box--child mt20" id="variantsRow">
+				<div class="flex-string wp15 right-text fs-12 pt7 gray2">Варианты выбора:</div>
+				<div class="flex-string wp85 pl10">
+					<textarea name="value" rows="10" id="value" class="wp97"><?= $e($value) ?></textarea>
+					<div class="smalltxt gray">
+						Каждый вариант — с новой строки. Заполняется только для типов «Список выбора», «Чекбоксы», «Радиокнопки».
+					</div>
+				</div>
+			</div>
 
 		</div>
 
+		<hr>
+
+		<div class="button--pane text-right">
+			<A href="javascript:void(0)" id="fieldFormSave" class="button">Сохранить</A>&nbsp;
+			<A href="javascript:void(0)" onclick="DClose()" class="button">Отмена</A>
+		</div>
 	</FORM>
+
 	<script>
+		(function () {
 
-		if (!isMobile) {
-
-			if ($(window).width() > 990) $('#dialog').css('width', '892px');
-			else {
-				$('#dialog').css('width', '80%');
-				$('#formtabs').css('height', '300px');
+			function syncVariants() {
+				var tip = $('#tip').val();
+				var show = (tip === 'select' || tip === 'checkbox' || tip === 'radio');
+				$('#variantsRow').toggle(show);
+				if (tip === 'divider') $('#pwidth').val(100);
 			}
 
+			$('#tip').off('change').on('change', syncVariants);
+			syncVariants();
 
-			$(".multiselect").multiselect({sortable: true, searchable: true});
-			$(".connected-list").css('max-height', "200px");
+			if ($(window).width() > 990) $('#dialog').css('width', '800px');
+			else $('#dialog').css('width', '90vw');
 
-		}
-		else {
+			<?= $profileDialogFitJs ?>
 
-			var h2 = $(window).height() - $('.zagolovok').actual('outerHeight') - $('.button--pane').actual('outerHeight') - 30;
-			$('#formtabs').css({'max-height': h2 + 'px', 'height': h2 + 'px'});
+			$('#dialog').center();
 
-			$(".multiselect").addClass('wp97 h0');
+			$('#fieldFormSave').off('click').on('click', function () {
 
-			$('#dialog').find('table').rtResponsiveTables();
+				var form = $('#fieldForm');
+				if (!$.trim(form.find('[name="name"]').val())) {
+					alert('Укажите название поля');
+					return;
+				}
 
-		}
+				$.ajax({
+					url: form.attr('action'),
+					method: 'POST',
+					data: form.serialize(),
+					dataType: 'json'
+				}).done(function (data) {
 
-		$('#editForm').ajaxForm({
-			beforeSubmit: function () {
+					DClose();
+					$('#contentdiv').load('/content/admin/<?= $e($thisfile) ?>?action=list.item&ida=<?= $ida ?>');
+					$('#message').fadeTo(1, 1).css('display', 'block').html(data.result === 'ok' ? 'Поле сохранено' : 'Ошибка');
+					setTimeout(function () { $('#message').fadeTo(1000, 0); }, 20000);
 
-				var $out = $('#message');
-				var em = checkRequired();
+				}).fail(function (xhr) {
 
-				if (em === false) return false;
+					var data = xhr.responseJSON || {};
+					alert(data.message || 'Не удалось сохранить поле');
 
-				$('#dialog').css('display', 'none');
-				$('#dialog_container').css('display', 'none');
+				});
 
-				$out.css('display', 'block').append('<div id=loader><img src=/assets/images/loader.gif> Загрузка данных. Пожалуйста подождите...</div>');
+			});
 
-				return true;
-
-			},
-			success: function (data) {
-
-				//$('#contentdiv').load('content/admin/<?php echo $thisfile; ?>');
-				razdel(hash);
-
-
-				$('#message').fadeTo(1, 1).css('display', 'block').html(data);
-				setTimeout(function () {
-					$('#message').fadeTo(1000, 0);
-				}, 20000);
-
-				DClose();
-
-			}
-		});
-
+		})();
 	</script>
 	<?php
-
 	exit();
-
 }
 
-/**
- * Вывод профиля - как он получился
- */
-if ( $action == '' ) {
+if ($action == 'fields' || $action == 'list.item') {
 
-	$names = [
-		"divider"  => "Разделитель",
-		"input"    => "Поле ввода",
-		"select"   => "Варианты (меню)",
-		"checkbox" => "Варианты (выбор нескольких)",
-		"radio"    => "Варианты (выбор одного)",
-		"text"     => "Поле текста"
-	];
+	$owner = $anketa -> getAnketa($ida);
+
+	if (!$owner) {
+		print 'Анкета не найдена';
+		exit();
+	}
+
+	$fields = $anketa -> getFields($ida);
+	$tableId = 'table-'.$ida;
+
 	?>
 
-	<h2>&nbsp;Раздел: "Настройки профилей"</h2>
+	<div onclick="razdel(hash);" title="К списку" class="blue mt10 hand">
+		<i class="icon-left-open"></i> К списку
+	</div>
 
-	<TABLE id="table-1" class="disable--select top">
+	<h2>&nbsp;Анкета профиля: "<?= $e($owner['title']) ?>"</h2>
+
+	<?php if ((string)$owner['content'] !== '') { ?>
+		<div class="gray2 mb20"><?= nl2br($e($owner['content'])) ?></div>
+	<?php } ?>
+
+	<div class="mb20 smalltxt">
+		<span class="gray">Типы записи:</span>
+		<?php foreach ($owner['types'] as $typeKey) { ?>
+			<span class="tag gray"><?= $e($types[$typeKey] ?? $typeKey) ?></span>
+		<?php } ?>
+		&nbsp;&nbsp;
+		<a href="javascript:void(0)" onclick="doLoad('/content/admin/<?= $e($thisfile) ?>?action=edit&id=<?= (int)$owner['id'] ?>')" class="blue"><i class="icon-pencil"></i> Параметры анкеты</a>
+	</div>
+
+	<div class="smalltxt gray mb10">В колонке «Вид в форме» показано, как поле будет выглядеть при заполнении анкеты в карточке контрагента.</div>
+
+	<DIV class="itable wp100 mb20">
+
+		<TABLE id="<?= $e($tableId) ?>" class="block disable--select table--newface">
+			<thead class="hidden">
+			<TR class="header_contaner">
+				<Th class="w50"><b>Порядок</b></Th>
+				<Th class="w350"><b>Поле</b></Th>
+				<Th><b>Вид в форме</b></Th>
+				<Th class="w100"></Th>
+			</TR>
+			</thead>
+			<tbody class="block wp100">
+			<?php if (!$fields) { ?>
+				<TR><TD colspan="4" class="text-center gray p20">Полей пока нет. Добавьте первое поле анкеты.</TD></TR>
+			<?php } ?>
+			<?php foreach ($fields as $field) { ?>
+				<TR class="th40" id="<?= (int)$field['id'] ?>">
+					<TD class="handle w50 text-center"><span class="clearevents"><?= (int)$field['ord'] ?></span></TD>
+					<TD class="w350">
+						<div class="pull-aright fs-12">
+							<A href="javascript:void(0)" onclick="doLoad('/content/admin/<?= $e($thisfile) ?>?action=field.edit&ida=<?= $ida ?>&id=<?= (int)$field['id'] ?>')" class="gray"><i class="icon-pencil"></i></A>
+						</div>
+						<div class="fs-12 Bold clearevents"><?= $e($field['name']) ?></div>
+						<div class="gray clearevents mt10"><?= $e($fieldTypes[$field['tip']] ?? $field['tip']) ?></div>
+						<?php if ($field['variants']) { ?>
+							<div class="smalltxt gray clearevents mt10"><?= $e(implode(' · ', $field['variants'])) ?></div>
+						<?php } ?>
+					</TD>
+					<TD>
+						<div class="clearevents1 profileAnketaPreview" style="max-height:250px; overflow-y:auto; overflow-x:hidden">
+							<?php print ProfileAnketa::fieldControl($field, '', 'preview['.(int)$field['id'].']'); ?>
+						</div>
+					</TD>
+					<TD class="text-center w50">
+						<A href="javascript:void(0)" onclick="deleteProfileField(<?= (int)$field['id'] ?>, <?= $ida ?>)" title="Удалить поле"><i class="icon-cancel-circled red"></i></A>
+					</TD>
+				</TR>
+			<?php } ?>
+			</tbody>
+		</TABLE>
+
+	</DIV>
+
+	<div class="button--group1 box--child" style="position: fixed; bottom: 40px; left: 380px; z-index: 100;">
+		<a href="javascript:void(0)" onclick="doLoad('/content/admin/<?= $e($thisfile) ?>?action=field.edit&ida=<?= $ida ?>')" class="button bluebtn box-shadow"><i class="icon-plus-circled"></i> Добавить поле</a>
+	</div>
+
+	<div class="space-100"></div>
+
+	<script>
+		function deleteProfileField(fieldId, ida) {
+
+			if (!confirm('Удалить поле и все введённые по нему значения?')) return;
+
+			$.post('/content/admin/<?= $e($thisfile) ?>', {action: 'field.delete', id: fieldId, ida: ida}, function () {
+
+				$('#contentdiv').load('/content/admin/<?= $e($thisfile) ?>?action=list.item&ida=' + ida);
+
+			}, 'json').fail(function (xhr) {
+				alert((xhr.responseJSON && xhr.responseJSON.message) || 'Не удалось удалить поле');
+			});
+
+		}
+
+		$(function () {
+
+			$('#<?= $e($tableId) ?>').tableDnD({
+				dragHandle: 'handle',
+				onDragClass: 'tableDrag',
+				onDrop: function () {
+
+					var str = $('#<?= $e($tableId) ?>').tableDnDSerialize();
+
+					$.post('/content/admin/<?= $e($thisfile) ?>?action=field.order&ida=<?= $ida ?>', str, function (data) {
+
+						if (data && data.result === 'ok') {
+							$('#contentdiv').load('/content/admin/<?= $e($thisfile) ?>?action=list.item&ida=<?= $ida ?>');
+						}
+
+					}, 'json');
+
+				}
+			});
+
+		});
+	</script>
+	<?php
+	exit();
+}
+
+if ($action == '' || $action == 'list') {
+
+	$list = $anketa -> listAnketas();
+
+	$fieldCount = [];
+
+	foreach ($list as $item) {
+		$fieldCount[(int)$item['id']] = count($anketa -> getFields((int)$item['id']));
+	}
+
+	?>
+	<h2>&nbsp;Раздел: "Настройки анкет профиля"</h2>
+
+	<div class="box--child mb20 gray">
+		Здесь настраиваются анкеты профиля контрагентов. Анкета привязывается к типам записи и состоит из полей профиля.
+	</div>
+
+	<TABLE id="table-anketas" class="disable--select top">
 		<thead class="hidden-iphone sticked--top">
 		<TR class="th35">
-			<Th class="w50 text-center"><b>Порядок</b></Th>
-			<Th class="w350 text-center"><b>Имя поля</b></Th>
-			<Th class="text-center"><b>Вид в форме</b></Th>
-			<Th class="w50 text-center"><b></b></Th>
+			<Th class="w50 text-center"><b>ID</b></Th>
+			<Th class="text-center"><b>Название анкеты</b></Th>
+			<Th class="text-center"><b>Типы записи</b></Th>
+			<Th class="w100 text-center"><b>Полей</b></Th>
+			<Th class="w100 text-center"><b></b></Th>
 		</TR>
 		</thead>
 		<tbody>
-		<?php
-		$result = $db -> getAll( "SELECT * FROM {$sqlname}profile_cat WHERE identity = '$identity' ORDER by ord" );
-		foreach ( $result as $data ) {
-
-			$color = '';
-
-			if ( $data['tip'] == 'divider' ) {
-
-				$color = 'broun';
-				$value = '<div id="divider" class="wp97 pull-left mt10"><b>'.$data['name'].'</b></div>';
-
-			}
-			elseif ( $data['tip'] == 'select' ) {
-
-				$variant = yexplode( ";", $data['value'] );
-				$v       = '';
-
-				foreach ( $variant as $row ) {
-
-					$v .= '<option value="'.$row.'">'.$row.'</option>';
-
-				}
-
-				$value = '<span class="select wp97"><SELECT id="'.$data['id'].'" class="wp100"><option value="">--выбор--</option>'.$v.'</SELECT></span>';
-
-			}
-			elseif ( $data['tip'] == 'checkbox' ) {
-
-				$variant = yexplode( ';', $data['value'] );
-				$v       = '';
-
-				foreach ( $variant as $row ) {
-
-					$v .= '
-				<div class="block">
-					<label><input type="checkbox" name="'.$data['pole'].'[]" id="'.$data['pole'].'[]" value="'.$row.'">&nbsp;&nbsp;'.$row.'</label>;&nbsp;
-				</div>
-				';
-
-				}
-
-				$value = $v;
-
-			}
-			elseif ( $data['tip'] == 'radio' ) {
-
-				$variant = yexplode( ';', $data['value'] );
-				$v       = '';
-
-				foreach ( $variant as $row ) {
-
-					$v .= '
-				<div class="block">
-					<label><input type="radio" name="'.$data['pole'].'[]" id="'.$data['pole'].'[]" value="'.$row.'">&nbsp;&nbsp;'.$row.'</label>;&nbsp;
-				</div>
-				';
-
-				}
-
-				$value = $v;
-
-			}
-			else {
-
-				$value = $data['value'];
-
-			}
-			?>
-			<TR class="th40" id="<?= $data['id'] ?>">
-				<TD class="w50 text-center handle">
-
-					<span class="miditxt clearevents"><?= $data['ord'] ?></span>
-
+		<?php if (!$list) { ?>
+			<TR><TD colspan="5" class="text-center gray p20">Анкет пока нет. Создайте первую анкету кнопкой «Добавить».</TD></TR>
+		<?php } ?>
+		<?php foreach ($list as $item) { ?>
+			<TR class="th40" id="anketa<?= (int)$item['id'] ?>">
+				<TD class="w50 text-center"><?= (int)$item['id'] ?></TD>
+				<TD>
+					<a href="javascript:void(0)" onclick="profileAnketaOpen(<?= (int)$item['id'] ?>)" class="fs-12 Bold" title="Перейти к конструктору"><?= $e($item['title']) ?></a>
+					<?php if ((string)$item['content'] !== '') { ?>
+						<div class="gray smalltxt mt5"><?= nl2br($e($item['content'])) ?></div>
+					<?php } ?>
 				</TD>
 				<TD>
-
-					<div class="pull-aright fs-12">
-						<A href="javascript:void(0)" onclick="doLoad('/content/admin/<?php echo $thisfile; ?>?id=<?= $data['id'] ?>&action=edit')" class="gray"><i class="icon-pencil"></i></A>
-					</div>
-					<div class="fname fs-14 Bold clearevents <?= $color ?>">
-						<?= $data['name'] ?>
-					</div>
-					<div class="gray clearevents"><?= strtr( $data['tip'], $names ) ?></div>
-
+					<?php foreach ($item['types'] as $typeKey) { ?>
+						<span class="tag gray"><?= $e($types[$typeKey] ?? $typeKey) ?></span>
+					<?php } ?>
 				</TD>
-				<TD>
-
-					<div style="max-height:250px; overflow-y:auto; overflow-x:hidden" class=""><?= $value ?></div>
-
-				</TD>
-				<TD class="w50 text-center">
-
-					<A href="javascript:void(0)" onclick="cf=confirm('Вы действительно хотите удалить запись?');if (cf)refresh('contentdiv','/content/admin/<?php echo $thisfile; ?>?id=<?= $data['id'] ?>&action=delete');"><i class="icon-cancel-circled red"></i></A>
-
+				<TD class="text-center"><?= (int)$fieldCount[(int)$item['id']] ?></TD>
+				<TD class="text-center">
+					<a href="javascript:void(0)" onclick="profileAnketaOpen(<?= (int)$item['id'] ?>)" title="Поля анкеты" class="blue"><i class="icon-list-bullet"></i></a>
+					&nbsp;
+					<a href="javascript:void(0)" onclick="doLoad('/content/admin/<?= $e($thisfile) ?>?action=edit&id=<?= (int)$item['id'] ?>')" title="Редактировать анкету" class="gray"><i class="icon-pencil"></i></a>
+					&nbsp;
+					<a href="javascript:void(0)" title="Клонировать анкету" onclick="cloneProfileAnketa(<?= (int)$item['id'] ?>)" class="blue"><i class="icon-docs"></i></a>
+					&nbsp;
+					<a href="javascript:void(0)" onclick="deleteProfileAnketa(<?= (int)$item['id'] ?>)" title="Удалить анкету" class="red"><i class="icon-cancel-circled"></i></a>
 				</TD>
 			</TR>
 		<?php } ?>
@@ -432,39 +633,54 @@ if ( $action == '' ) {
 	</TABLE>
 
 	<div class="button--group1 box--child" style="position: fixed; bottom: 40px; left: 380px; z-index: 100;">
-
-		<a href="javascript:void(0)" onclick="doLoad('/content/admin/<?php echo $thisfile; ?>?action=edit');" class="button bluebtn box-shadow" title="Добавить"><i class="icon-plus-circled"></i>Добавить</a>
-
+		<a href="javascript:void(0)" onclick="doLoad('/content/admin/<?= $e($thisfile) ?>?action=edit')" class="button bluebtn box-shadow"><i class="icon-plus-circled"></i> Добавить анкету</a>
 	</div>
-
-	<div class="pagerefresh refresh--icon admn red" onclick="doLoad('/content/admin/<?php echo $thisfile; ?>?action=edit');" title="Добавить"><i class="icon-plus-circled"></i></div>
-	<div class="pagerefresh refresh--icon admn orange" onclick="openlink('https://salesman.pro/docs/22')" title="Документация"><i class="icon-help"></i></div>
 
 	<div class="space-100"></div>
 
 	<script>
+		function profileAnketaOpen(id) {
 
-		$("#table-1").tableDnD({
-			onDragClass: "tableDrag",
-			onDrop: function (table, row) {
+			$('#contentdiv').load('/content/admin/<?= $e($thisfile) ?>?action=list.item&ida=' + id);
 
-				var str = '' + $('#table-1').tableDnDSerialize();
-				var url = '/content/admin/<?php echo $thisfile; ?>?action=edit_order&';
-				$.post(url, str, function (data) {
+		}
 
-					//$('#contentdiv').load('content/admin/<?php echo $thisfile; ?>');
-					razdel(hash);
+		function deleteProfileAnketa(id) {
 
-					$('#message').fadeTo(1, 1).css('display', 'block').html(data);
+			if (!confirm('Удалить анкету, её поля и все введённые значения?')) return;
 
-					setTimeout(function () {
-						$('#message').fadeTo(1000, 0);
-					}, 20000);
+			$.post('/content/admin/<?= $e($thisfile) ?>', {action: 'delete', id: id}, function () {
 
-				});
-			}
-			//, dragHandle: 'dragg'
-		});
+				$('#contentdiv').load('/content/admin/<?= $e($thisfile) ?>?action=list');
 
+			}, 'json').fail(function (xhr) {
+				alert((xhr.responseJSON && xhr.responseJSON.message) || 'Не удалось удалить анкету');
+			});
+
+		}
+
+		function cloneProfileAnketa(id) {
+
+			if (cloneProfileAnketa.busy) return;
+			cloneProfileAnketa.busy = true;
+
+			$.post('/content/admin/<?= $e($thisfile) ?>', {action: 'clone', id: id}, function (data) {
+
+				if (data && data.result === 'ok' && data.id) {
+					profileAnketaOpen(data.id);
+				}
+				else {
+					alert((data && data.message) || 'Не удалось клонировать анкету');
+				}
+
+			}, 'json').fail(function (xhr) {
+				alert((xhr.responseJSON && xhr.responseJSON.message) || 'Не удалось клонировать анкету');
+			}).always(function () {
+				cloneProfileAnketa.busy = false;
+			});
+
+		}
 	</script>
-<?php } ?>
+	<?php
+}
+?>
